@@ -11,23 +11,21 @@ While off-chain data can be provided in many different ways, including via tradi
 ## Scope and related CADs
 
 This CAD specifies the **abstract data and merge model**. A lattice definition
-describes values, validation and merge semantics independently of the objects
-used to execute it. Abstract compositions remain valid specifications: an
-implementation need not instantiate one Java object for every node in a diagram.
+describes values, validation and merge semantics independently of the code that
+executes it. Abstract compositions remain valid specifications: an implementation
+need not mirror a composition in its own structure.
 
 | CAD | Responsibility |
 |---|---|
 | CAD024 (this document) | Values, abstract lattice types and merge semantics |
 | [CAD038: Lattice Authentication](/docs/cad/lattice_auth) | Owner and signer authorisation, signed-value acceptance and authoring rules |
-| [CAD045: Lattice Applications](/docs/cad/lattice_apps) | Application implementation through components: domain operations, policy, routing and publication boundaries |
-| [CAD035: Lattice Cursors](/docs/cad/cursors) | Atomic storage, path views and fork reconciliation used by components |
+| [CAD045: Lattice Applications](/docs/cad/lattice_apps) | Application composition, publication boundaries, signed and timestamped data, registration |
+| [CAD035: Lattice Cursors](/docs/cad/cursors) | Atomic access to values, paths and working copies |
 | [CAD036: Lattice Node](/docs/cad/lattice_node) | Network delivery, replication and publication of hosted state |
 | [CAD053: Lattice Regions](/docs/cad/lattice_regions) | Shared region names and references to their semantic definitions |
 
-Applications SHOULD normally implement their behaviour through components as
-specified in CAD045, composing reusable lattice definitions where appropriate.
-Components MUST preserve the semantics of the regions they serve. A component
-boundary does not change a region's data format or merge rule.
+Whatever its internal structure, an implementation MUST preserve the data format
+and merge rule of each region it serves.
 
 ## Rationale
 
@@ -92,7 +90,7 @@ This makes the Lattice inherently self-healing. If a peer loses data due to disk
 
 All updates to the Lattice MUST be atomic. Observers MUST never see partially applied changes.
 
-Atomicity applies at the selected publication boundary. A component may stage a working copy and reconcile it with its destination on publication. Independent child components may publish separately; an application requiring an atomic aggregate MUST choose a boundary enclosing that aggregate. [CAD045](/docs/cad/lattice_apps) specifies this choice and [CAD035](/docs/cad/cursors) specifies the storage operations. Validation, unavailable signing capabilities or storage errors may prevent publication; concurrent writes may require internal retries.
+Atomicity applies at a publication boundary: observers of its destination see all of a publication or none of it. An aggregate that must update atomically MUST lie within one boundary, as specified by [CAD045](/docs/cad/lattice_apps).
 
 #### Time Travel and Snapshots
 
@@ -123,14 +121,6 @@ duplication and reordering do not affect the selected result.
 
 The merge model extends hierarchically through the entire Lattice structure. The root lattice merges by delegating to child lattices at each key, which in turn delegate to their children, and so on. This compositional design applies the same structural merge and documented tie preference from the root down to individual data entries.
 
-#### Application interface
-
-Components provide the normal application interface: domain operations, incoming
-merge policy, signing and publication. They use cursors for atomic storage and
-path access. [CAD045](/docs/cad/lattice_apps) specifies components and
-[CAD035](/docs/cad/cursors) specifies cursor mechanics. Neither the abstract
-lattice hierarchy nor path navigation alone determines a publication boundary.
-
 ### Lattice Types
 
 A Lattice Type defines the merge semantics for a particular kind of value. Every lattice type MUST define:
@@ -154,7 +144,7 @@ The following standard lattice types are defined:
 
 **JSON Lattice** — A structural navigation layer for JSON-shaped data (maps, vectors, strings, numbers, booleans and nil). It defines how to navigate and how to build intermediate containers from the shape of a key, but deliberately defines **no merge of its own** — it is composed under a merge layer.
 
-**Stamp-on-write composition** — A write policy assigns a timestamp to local edits without changing the merge rule. Combined with whole-value LWW and structural navigation, it supports navigable mutable state with durable deletes. This is a logical composition, not a required `StampingLattice` class: CAD045 components bind the clock and write transformation; the Java implementation supplies `StampedCursor` as a mechanism.
+**Stamp-on-write composition** — A write policy assigns a timestamp to local edits without changing the merge rule. Combined with whole-value LWW and structural navigation, it supports navigable mutable state with durable deletes. The stamp applies only to local edits; received values are never re-stamped ([CAD045](/docs/cad/lattice_apps)).
 
 **Map Lattice** — Merges maps by applying a value lattice to each key independently. Foreign entries are validated even when their key is absent locally. Keys present in both maps have their values merged using the configured child lattice. Zero is the empty map.
 
@@ -162,15 +152,15 @@ The following standard lattice types are defined:
 
 **Keyed Lattice** — A map-like lattice where each key has a distinct, statically configured child lattice type. Used for the root Lattice structure where different sections (e.g. data, filesystem, key-value, queue) each require different merge semantics.
 
-**Owner Lattice** — Partitions data by owner identity. Each owner's slot contains a signed value, and merge operates independently per owner under that slot's authorisation rule. Direct public-key ownership is the special case in which the owner key must equal the signing key. CAD038 defines verification; CAD045 defines the usual owned-map components.
+**Owner Lattice** — Partitions data by owner identity. Each owner's slot contains a signed value, and merge operates independently per owner under that slot's authorisation rule. Direct public-key ownership is the special case in which the owner key must equal the signing key. CAD038 defines verification and CAD045 defines authoring.
 
 **Signed Lattice** — Wraps a value lattice in a cryptographic boundary. Incoming
 envelopes MUST satisfy signature, owner-authorisation and payload-validation rules.
 Selecting an existing input preserves its envelope. Synthesising a different
 payload requires a new authorised signature; an implementation without that
-capability retains its established value. CAD038 specifies these rules; CAD045
-components choose immediate signing or an unsigned draft signed on publication.
-An incoming path cannot bypass the envelope by addressing its unsigned interior.
+capability retains its established value. CAD038 specifies these rules and CAD045
+specifies authoring, including unsigned drafts signed on publication. An incoming
+path cannot bypass the envelope by addressing its unsigned interior.
 
 **Data Lattice** — A general-purpose content store indexed by hash. Merge is set union over the hash-indexed cells. Useful for bulk data storage where individual items are referenced by content hash.
 
@@ -196,37 +186,13 @@ The system-wide Lattice root is a Keyed Lattice whose sections are called region
 
 Root sections are ecosystem-owned and allocated by the Convex Foundation, typically for facilities that many applications can use; CAD053 lists further allocated regions, such as P2P identity and a social graph. An application MUST NOT add a root section for its own state: it registers its lattice under the App section instead. [CAD045](/docs/cad/lattice_apps) defines both kinds of registration.
 
-### Cursors
-
-Cursors provide atomic access to immutable values. Components supply any
-construction, merge, signing or stamping functions needed at a path. Cursors do
-not infer authorisation, initialise missing containers on read, or publish an
-application merely because a nested value changed. Their mechanics are defined
-in [CAD035](/docs/cad/cursors).
-
 ### Merge Context
 
-Merge and write operations may require policy beyond their input values. In the
-Java implementation, a component holds a `LatticeContext` supplying a write clock
-and signing capabilities. Newly constructed children receive policy explicitly;
-sharing a component does not replace its policy. Dynamic policy MUST be safe for
-the threads using it. One logical timestamped edit MUST use one clock reading.
-
-The owner-authorisation rule belongs to the served ownership boundary. It MUST
-remain the same for whole-map delivery, owner-path delivery and local authoring.
-CAD038 defines the rule; CAD045 defines how a component binds it to reusable
-lattice machinery. Providing a signing key does not confer authority over an
-unrelated owner.
-
-### Publication boundaries
-
-A component publishes only into its supplied destination. Publication MUST NOT
-implicitly publish an enclosing component, host or store. A lightweight view
-shares existing working state and has no independent publication step. A region
-collection publishes its registered children and leaves other paths unchanged.
-Persistence and replication of published host state are separate operations.
-CAD045 specifies these boundaries; CAD035 specifies fork reconciliation and
-CAD036 specifies network publication.
+Merge and write operations may need policy beyond their input values: a clock for
+timestamped edits, a signer for signed values and the owner rule of an ownership
+boundary. [CAD045](/docs/cad/lattice_apps) specifies how each is supplied.
+Providing a signing key never confers authority over an unrelated owner
+([CAD038](/docs/cad/lattice_auth)).
 
 ### P2P Replication
 
@@ -234,7 +200,7 @@ Peers replicate Lattice data using a propagation model:
 
 1. **Announce** — When a peer produces new data (via local writes or received merges), it computes the delta (novel cells not previously present).
 
-2. **Persist** — The merged root value is persisted to durable storage, enabling recovery after restart.
+2. **Store** — The merged value's cells are written to the peer's store before the value is announced, so that other peers can fetch them. Crash durability is a separate guarantee ([CAD036](/docs/cad/lattice_node)).
 
 3. **Broadcast** — The delta is broadcast to connected peers.
 
@@ -257,8 +223,7 @@ Key implementation notes:
 - **Etch** is the storage subsystem, specialised for efficient storage of content addressable Merkle Trees.
 - The Data Lattice operates using the same efficient **binary protocol** used by Convex peer-to-peer communication. Peers SHOULD support hosting Data Lattice access on a different port from CPoS / peer communication.
 - A **REST API** provides access to key data lattice capabilities: insert data, retrieve data, pin/unpin data, access controls and replication.
-- Root storage uses atomic references to immutable values. Compare-and-set retries and fork synchronisation provide the guarantees in CAD035; this is not a blanket lock-free guarantee for application operations.
-- CAD045 components bind reusable `ALattice` definitions to storage and policy. Cursor mechanisms include `Root`, `PathCursor`, `ProjectionCursor`, `ForkedCursor`, `SignedCursor` and `StampedCursor`; components explicitly construct signing and stamping views.
+- Lattice types extend `ALattice`, in the `convex.lattice` package and its `generic` subpackage.
 
 ## See Also
 
