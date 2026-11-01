@@ -25,7 +25,7 @@ A decentralised system persists enormous quantities of immutable, content-addres
 - **Lazy loading**: cells reference their children by Value ID, so a reader can traverse and load only the parts of a structure it needs.
 - **Single file**: the whole store is one file, with data appended as it is written.
 
-## Design Principles
+## Design principles
 
 - **Write-once data**: a record's key, length and encoding are fixed once written.
 - **Content addressing**: every key is a 32-byte identifier of the value it locates.
@@ -234,10 +234,10 @@ The flags byte holds the entry's persistence status ([CAD048](../048_stores/inde
 | 0–3 | `0x0F` | Status: `1` stored, `3` persisted, `4` announced |
 | 4 | `0x10` | The value is known to be embedded ([CAD003](../003_encoding/index.md)) |
 | 5 | `0x20` | The value is known not to be embedded |
-| 6 | `0x40` | The value's signature has been checked and is valid |
-| 7 | `0x80` | The value's signature has been checked and is invalid |
+| 6 | `0x40` | The value has been checked and found valid, for example its signature |
+| 7 | `0x80` | The value has been checked and found invalid, for example a bad signature |
 
-A writer MUST record a status of at least *stored*. Status values 0, 2 and 5–15 are reserved, and a writer MUST NOT record them.
+A writer MUST record a status of at least *stored*, so status 0 (*unknown*) never appears in a record. Status values 2 and 5–15 are reserved, and a writer MUST NOT record them.
 
 The memory size is `0` until the record first reaches *persisted* or higher. The writer then records the cell's memory size, and MUST NOT change it afterwards.
 
@@ -328,13 +328,13 @@ A writer MUST NOT write a byte at an offset that already holds encrypted content
 - **Rollback.** The format cannot detect replacement of a file with an older copy of itself. That requires trusted state outside the file.
 - **Linkability.** A non-zero `publicKeyHint` makes every copy of the file linkable to that key. Applications that need privacy SHOULD leave it zero.
 
-## Reference Implementation
+## Reference implementation
 
 The reference implementation is in the `convex.etch` package of the Convex `convex-core` module (Java). `Etch` reads and writes the file format, and `EtchStore` binds it to the [CAD048](../048_stores/index.md) store abstraction. `EtchConfig` selects the version and cipher of new files. `EtchV3Header` implements the version 3 header, and `EtchKeyDerivation` the key derivations. `EtchRebuilder` repairs dirty files, and `EtchVerifier` validates a file offline.
 
 The design of version 3, including the rationale for its durability and encryption choices, is described in `convex-core/docs/ETCHv3.md` in the Convex repository. Class-level detail is in the Javadoc.
 
-## See Also
+## See also
 
 - [CAD002: CVM Values](../002_values/index.md) — Cells and references stored by Etch
 - [CAD003: Encoding Format](../003_encoding/index.md) — Value IDs and the cell encodings stored in data records
