@@ -34,6 +34,8 @@ On receiving Beliefs, a peer MUST merge the contained Orders with its own, weigh
 
 Belief merge is **peer-local policy**: it runs on one peer's inputs and clock, and its choices are visible to others only through the signed Orders the peer publishes. Two peers may legitimately differ in policy without forking, because consensus only advances where a stake supermajority's policies overlap.
 
+A peer keeps the latest Order from each peer: of two Orders from the same peer, the one with the later timestamp. Two Orders can share a timestamp, because proposing a Block appends it to the proposer's Order without changing the timestamp. An Order at least as far ahead as another at every consensus level, and further ahead at one, MUST be taken as the later. Two different Orders with the same timestamp where neither is ahead in this way come only from a misbehaving peer, or from two instances signing with one key; how a peer chooses between them is its own policy.
+
 ### Effective stake
 
 Consensus weight is **effective stake**, not raw stake: each peer's stake decays with time since it last produced a Block, down to a floor of 0.1% of its raw value. Inactive or partitioned peers therefore lose consensus weight automatically and cannot silently hold back convergence. Peers whose effective stake falls below a minimum (1000 Convex Coins) are excluded from Block production entirely. Delegated stake adds to a peer's weight but remains withdrawable only by its delegator ([CAD016](../016_peerstake/index.md)).
@@ -149,6 +151,7 @@ Consensus changes carry fork risk and are held to a higher standard. Implementat
 In the Convex JVM implementation:
 
 - Belief merge is `convex.core.cpos.BeliefMerge` (level updates in `updateLevel`, the stage (i) clamp after `updateConsensus`, stage (ii) demotion in `filterBlocks`/`demoteFutureBlocks`); constants live in `CPoSConstants` (`CONSENSUS_LEVELS`, `CONSENSUS_THRESHOLD`, `MAX_BLOCK_BACKDATE`, `MAX_BLOCK_FORWARD`, `PEER_DECAY_*`, `MINIMUM_EFFECTIVE_STAKE`, `KEEP_PROPOSAL_TIME`, `ENABLE_FORK_RECOVERY`).
+- Between two Orders from one peer with the same timestamp, the reference peer takes the incoming Order if it is ahead at any consensus level. Two Orders each ahead at a different level therefore replace each other in arrival order, and nodes can hold different ones until that peer publishes a later Order.
 - Deterministic checks are `State.checkBlock`/`applyBlock`; effective stake is `State.computeStakes` with `Economics.stakeDecay`; execution against the finalised prefix is `Peer.updateState`.
 - Test suites: `BeliefMergeTest`, `BeliefVotingTest`, `SnapshotStateTest` (golden-hash replay), `StakingTest`, plus the adversarial coverage in `CoreTest`.
 - The implementation-level design narrative, decision log and issue links live in `convex-core/docs/CONSENSUS.md` in the [Convex repository](https://github.com/Convex-Dev/convex) (forward-dating: convex#595; fork recovery: convex#480).

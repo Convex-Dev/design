@@ -40,9 +40,9 @@ The entry under a peer key MUST be an Order signed by that key ([CAD038](../038_
 
 ### Order Precedence
 
-Of two Orders from the same peer, the one with the greater timestamp takes precedence, as in Belief merge ([CAD051](../051_cpos/index.md)). Equal timestamps are resolved as the reference implementation's Order comparison resolves them.
+Of two Orders from the same peer, the later takes precedence, as defined for Belief merge ([CAD051](../051_cpos/index.md#belief-merge)). Orders that share a timestamp, as a peer's Orders do while it proposes Blocks, are ordered by how far ahead they are at each consensus level.
 
-A peer that behaves correctly never publishes two different Orders with the same timestamp. If a faulty peer does, nodes may briefly hold different Orders for it, and its next Order supersedes both.
+Only a misbehaving peer publishes two different Orders with the same timestamp where neither is ahead of the other. How a node chooses between them is its merge policy, so nodes may hold different Orders for such a peer until it publishes a later one.
 
 ### Relationship to CPoS
 
