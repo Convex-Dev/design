@@ -10,12 +10,10 @@ Lattice Nodes enable decentralised applications to share and replicate data with
 
 This CAD specifies **network delivery and replication of hosted state**.
 [CAD024](/docs/cad/data_lattice) defines abstract merge semantics and
-[CAD038](/docs/cad/lattice_auth) defines authorisation. The normal implementation
-delegates incoming values to application components assembled over a host, as
+[CAD038](/docs/cad/lattice_auth) defines authorisation. Incoming values are
+delivered to the applications the node hosts, which apply their merge rules as
 specified in [CAD045](/docs/cad/lattice_apps). References here to a node's lattice
-describe the served semantics; they do not require the transport to own a lattice
-object, choose a signer or implement domain merges. Cursor mechanics belong to
-[CAD035](/docs/cad/cursors).
+mean the semantics of the regions it serves.
 
 ## Motivation
 
@@ -56,26 +54,22 @@ A Lattice Node consists of the following logical components:
 └───────────────────────┴──────────────────────────────────────┘
 ```
 
-#### Cursor (State)
+#### Host (State)
 
-Each node maintains a cursor (see CAD035) pointing to its current lattice value.
-
-The cursor MUST:
-- Provide atomic read/write operations
-- Support path-based access into nested structures
-- Enable thread-safe concurrent updates
+The host holds the node's published state. Updates to it MUST be atomic: a reader
+sees a whole published value, never part of one.
 
 #### Lattice (Merge)
 
-The hosted application defines merge behaviour consistent with CAD024 and the
-served regions' specifications. Foreign validation and CAD038 authorisation MUST
-be enforced at the receiving merge boundary; a separate `checkForeign` pre-check
-is not sufficient. Components may delegate these operations to reusable lattices.
+The hosted applications define merge behaviour consistent with CAD024 and the
+served regions' specifications. Validation of received values and CAD038
+authorisation MUST be part of the receiving merge itself, not a separate check
+that a caller could skip.
 
-The host routes roots and paths to configured application components. The node
-transport MUST NOT bypass that policy by directly applying a child lattice to
-published storage. Components own staging and publication decisions under CAD045;
-the transport replicates the resulting published host state.
+The host delivers roots and paths to the applications it hosts. The node
+transport MUST NOT bypass their merge by applying a merge directly to published
+state. Applications decide what to stage and publish (CAD045); the transport
+replicates the state the host publishes.
 
 #### Store (Persistence)
 
@@ -117,11 +111,10 @@ The calling application, not the generic node host, configures propagation
 groups. A node MUST NOT create or infer a default group. A node with no groups is
 a valid local store-backed lattice host.
 
-Each group owns its connection set, transport identity and trust state, bounded
-protocol queues, missing-data acquisition, ingress policy, publication
-projection, serving store, novelty tracking and broadcast worker. Attaching a
-group to a node supplies only the authoritative merge destination; it MUST NOT
-implicitly copy the node lattice context, signing key, filters or peer policy.
+Each group has its own peers, transport identity, trust state, ingress policy,
+published view and serving store. Attaching a group to a node gives it only the
+merge destination; it MUST NOT inherit the node's signing key, filters or peer
+policy.
 
 An inbound socket MUST be assigned to at most one group. Assignment selects a
 serving capability but does not authenticate the remote. Only a live possession
@@ -252,8 +245,8 @@ LATTICE_VALUE root announcement.
 ```
 
 DATA does not carry a lattice path and MUST NOT trigger a merge. A node MUST
-stage it only in the store selected by the connection's operator-assigned
-propagator capability. Missing DATA batches remain recoverable when the later
+stage it only in the serving store of the propagation group to which the operator
+assigned the connection. Missing DATA batches remain recoverable when the later
 root triggers DATA_REQUEST acquisition.
 
 ### Value Encoding
@@ -403,30 +396,24 @@ Path operations MUST:
 
 #### Sub-Lattice Resolution
 
-Path delivery selects the semantics of the addressed region while preserving the
-policy of its owning component. In the component implementation, the host hands
-the path and complete incoming value to configured applications, which route it
-to the responsible child or merge it through their declared shape. Whole-value
-and path delivery MUST enforce equivalent owner and signing boundaries. The node
-does not require a global lattice tree to perform this delegation.
+Path delivery MUST apply the merge rule of the addressed region, with the same
+owner and signing checks as whole-value delivery ([CAD045](/docs/cad/lattice_apps)).
 
 #### JSON Key Compatibility
 
-Lattice paths internally use CVM-native key types (Keywords, AccountKeys, etc.), but JSON-based APIs address paths using JSON-native types (strings, integers). Each lattice level provides a `resolveKey` function that translates an external key to the canonical CVM key for that level. Components may expose resolution helpers using these rules before constructing cursor views; plain cursor `path(keys...)` uses already-canonical keys (see [CAD035](/docs/cad/cursors)):
+Lattice paths internally use CVM-native key types (Keywords, AccountKeys, etc.), but JSON-based APIs address paths using JSON-native types (strings, integers). Each lattice level provides a `resolveKey` function that translates an external key to the canonical CVM key for that level:
 
 | Lattice Level | JSON Key | Canonical CVM Key |
 |---------------|----------|-------------------|
-| KeyedLattice (root) | `"kv"` | Keyword `:kv` |
-| OwnerLattice | `"0x49b44c..."` | ABlob (parsed hex) |
-| SignedLattice | No interior path | Supply a complete envelope at its slot |
-| Vector-valued (e.g. DLFSLattice) | `"0"` | AInteger `0` (parsed numeric string for vector position) |
-| MapLattice / IndexLattice | `"mykey"` | AString (identity) |
+| Keyed Lattice (root) | `"kv"` | Keyword `:kv` |
+| Owner Lattice | `"0x49b44c..."` | Blob (parsed hex) |
+| Signed Lattice | No interior path | Supply a complete envelope at its slot |
+| Vector-valued (e.g. DLFS) | `"0"` | Integer `0` (parsed numeric string for vector position) |
+| Map Lattice / Index Lattice | `"mykey"` | String (identity) |
 
 The reverse mapping (`toJSONKey`) converts canonical keys back to JSON representations: Keywords become their name strings, blobs become hex strings, and other types pass through unchanged.
 
 JSON-based callers MUST resolve each path element through `resolveKey` before using standard lattice operations. CVM-native code that already uses canonical key types does not need resolution.
-
-There is no incoming `:value` step through a signed envelope. A local component may explicitly expose an authorised unsigned editing view; that is not a network path.
 
 ### Thread Safety
 
@@ -482,7 +469,7 @@ KeyedLattice (Index<Keyword, ACell>) {
 
 ### Foreign Value Validation
 
-The receiving application merge MUST reject invalid foreign values. A lattice may use `checkForeign()` internally, but callers MUST NOT rely on an optional pre-check as the enforcement boundary. This protects against:
+The receiving merge MUST itself reject invalid received values (see [Lattice (Merge)](#lattice-merge)). This protects against:
 - Malformed data injection
 - Type confusion attacks
 - Invalid lattice structures
@@ -531,18 +518,8 @@ A reference implementation is provided in the Convex `convex-peer` module (Java)
 | Propagation Policy Group | `LatticePropagator` | `convex.node` |
 | Outbound Route Manager | `LatticeConnectionManager` | `convex.node` |
 
-### Component assembly
-
-Assemble a `LatticeHost` and its application components before constructing
-`NodeServer` from that host. Configure each propagation group with its own serving
-store and policy before attaching it. Local operations edit a domain component;
-that component publishes into the host, and host publication makes the resulting
-state available to persistence and propagation policy.
-
-`RelayHost` is a convenience for assembling one live application over a supplied
-whole-value lattice. It does not move merge policy into the transport. Executable
-network application examples live in `convex-peer/src/test/java/convex/node/app`
-in the Convex repository; the in-memory component testbed is described by CAD045.
+A `LatticeHost` is assembled with its applications and then served by
+`NodeServer`; each propagation group is configured with its own serving store.
 
 ### Implementation Notes
 
