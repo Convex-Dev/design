@@ -239,7 +239,7 @@ The flags byte holds the entry's persistence status ([CAD048](../048_stores/inde
 
 A writer MUST record a status of at least *stored*, so status 0 (*unknown*) never appears in a record. Status values 2 and 5–15 are reserved, and a writer MUST NOT record them.
 
-A reader that finds a reserved status MUST read the whole flags byte as `0x01`: status *stored*, with bits 4–7 clear. Such a byte did not come from a conforming writer, so a reader relies on none of its claims. Status *stored* claims only that the record is present.
+A reader that finds a reserved status MUST read the record's whole label as flags `0x01` (status *stored*, bits 4–7 clear) and memory size `0`. Such a label did not come from a conforming writer, so a reader relies on none of its claims. Status *stored* claims only that the record is present.
 
 The memory size is `0` until the record first reaches *persisted* or higher. The writer then records the cell's memory size, and MUST NOT change it afterwards.
 
@@ -261,7 +261,7 @@ Once a record is written, its **key, length and encoding never change**. This is
 Only these bytes are rewritten in place:
 
 - **Index slots**, as pointers are published, chains are built and chains are collapsed.
-- **Record labels.** A label update MUST be a merge with the existing flags as a reader reads them ([Record flags](#record-flags)): the new status is the higher of the existing and requested statuses, and each of bits 4–7 is the OR of the existing and requested bits. A reserved status and the bits stored with it are therefore replaced by the requested flags. As a reader reads them, a status never decreases and a flag bit, once set, is never cleared. Because merges are monotonic and never touch the encoding, a reader always sees a consistent record.
+- **Record labels.** A label update MUST be a merge with the existing label as a reader reads it ([Record flags](#record-flags)): the new status is the higher of the existing and requested statuses, and each of bits 4–7 is the OR of the existing and requested bits. The writer writes the whole merged label, so a reserved label is replaced: its flags by the requested flags, and its memory size by `0` or, at *persisted* or higher, the cell's memory size. As a reader reads them, a status never decreases and a flag bit, once set, is never cleared. Because merges are monotonic and never touch the encoding, a reader always sees a consistent record.
 - **The version 1 or 2 header**: the database length and root hash.
 - **Version 3 header copies**, only through [header commits](#committing-a-header).
 
