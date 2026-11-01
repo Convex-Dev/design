@@ -60,7 +60,7 @@ A node MAY host any subset of allocated regions. Abstractly, its root composes t
 | `:kv` | Key-Value | Owner Lattice of named key-value stores with per-entry merge | [CAD037](/docs/cad/kv_database) | Standard |
 | `:queue` | Queue | Owner Lattice of topics of partitioned, append-only streams | [CAD040](/docs/cad/lattice_queue) | Standard; its structure is still being refined |
 | `:p2p` | P2P | Peer-to-peer network state: the node registry, signed node records per node key, of which each node keeps the records it wants | [CAD036](/docs/cad/lattice_node) for replication; the region's content in the `convex-p2p` reference implementation | Allocated; a specification is to be written |
-| `:local` | Local | Peer-local state that is never replicated | [CAD024](/docs/cad/data_lattice) | Standard |
+| `:local` | Local | Application state that is not meant to be shared, written and managed by one application instance; it may be replicated, for example for backup | [CAD024](/docs/cad/data_lattice) | Standard |
 | `:id` | Identity | Owner Lattice of signed P2P user identity records, separate from node records | `convex-p2p` reference implementation | Allocated; a specification is to be written |
 | `:kad` | Kademlia | Reserved for peer routing: each node's own signed routing view under its node key, shareable with others; format and merge not decided | `convex-p2p` reference implementation | Reserved |
 | `:social` | Social | Owner Lattice of per-user social state: feeds, profiles, follows | `convex-social` reference implementation; used as the running example in [CAD045](/docs/cad/lattice_apps) | Allocated; a specification is to be written |

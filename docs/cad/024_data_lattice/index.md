@@ -174,7 +174,7 @@ An incoming path cannot bypass the envelope by addressing its unsigned interior.
 
 **Data Lattice** — A general-purpose content store indexed by hash. Merge is set union over the hash-indexed cells. Useful for bulk data storage where individual items are referenced by content hash.
 
-**Local Lattice** — Stores peer-local data that is not replicated. Useful for configuration, caches, or other node-specific state.
+**Local Lattice** — Stores any application state that is not meant to be shared, such as configuration, keys, caches or what a node has seen of other nodes. One application instance writes and manages it. It may be replicated, for example for backup, but is not published for others to use.
 
 ### Root Lattice Structure
 
@@ -190,7 +190,7 @@ The system-wide Lattice root is a Keyed Lattice whose sections are called region
 
 - **P2P** — Peer-to-peer network state, shared between peers to co-ordinate replication.
 
-- **Local** — Peer-local storage that is not replicated across the network.
+- **Local** — Application state that is not meant to be shared, written and managed by one application instance.
 
 - **App** — Application-specific lattices, keyed by application name. Each application's own state lives here rather than in a root section of its own.
 
