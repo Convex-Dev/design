@@ -103,16 +103,14 @@ Registered tools appear in `tools/list` responses and are dispatched by `toolCal
 
 ## Security Considerations
 
-- **Seed-based tools** (`transact`, `signAndSubmit`, `transfer`) transmit the Ed25519 seed over the network — peers MUST use HTTPS. Servers refuse seed-carrying requests over cleartext HTTP from non-loopback clients (HTTPS or `X-Forwarded-Proto: https` accepted; an explicit configuration option opts out for trusted private networks)
-- **Origin allow-list** — servers MAY be configured with a set of allowed `Origin` values; requests carrying a different Origin are rejected with 403. This provides the DNS-rebinding protection the MCP spec requires for localhost and private deployments. Public peers default to allowing all origins, and requests without an Origin header (non-browser clients) always pass
-- **Signing service tools** keep private keys server-side, encrypted at rest with a user-chosen passphrase
-- **Elevated operations** (import, export, delete) require interactive browser confirmation to prevent programmatic abuse
+- **Seed-based tools** (`transact`, `signAndSubmit`, `transfer`) carry the Ed25519 seed in the request, so anyone who can read the connection learns the key. They are safe only over an encrypted connection ([CAD055](../055_transport_security/index.md))
+- **Signing service tools** keep private keys on the server, so the client never handles a seed
 - **Queries** are read-only and require no authentication
 - **Sessions** are server-side and scoped to a single client connection
 
 ## Reference Implementations
 
-- **Server** — [`convex-restapi`](https://github.com/Convex-Dev/convex/tree/develop/convex-restapi) ships the `/mcp` endpoint as part of every Convex peer, covering the full tool and prompt set described above.
+- **Server** — [`convex-restapi`](https://github.com/Convex-Dev/convex/tree/develop/convex-restapi) ships the `/mcp` endpoint as part of every Convex peer, covering the full tool and prompt set described above. It refuses seed-carrying requests over cleartext HTTP unless the client is on loopback or the operator has opted out, and treats `X-Forwarded-Proto: https` as HTTPS. It can be limited to an allow-list of `Origin` values; by default it accepts every origin, and requests without an `Origin` header always pass.
 - **Claude Code plugin** — [`Convex-Dev/convex-plugin`](https://github.com/Convex-Dev/convex-plugin) is a one-line install that binds the peer's MCP endpoint, injects Convex terminology and tool-selection guidance, and ships convenience slash commands (`/convex:faucet`, `/convex:explore`) along with a Convex-Lisp-aware subagent.
 
 ## References
