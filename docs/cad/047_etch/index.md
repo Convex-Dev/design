@@ -239,6 +239,8 @@ The flags byte holds the entry's persistence status ([CAD048](../048_stores/inde
 
 A writer MUST record a status of at least *stored*, so status 0 (*unknown*) never appears in a record. Status values 2 and 5–15 are reserved, and a writer MUST NOT record them.
 
+A reader that finds a reserved status MUST read the whole flags byte as `0x01`: status *stored*, with bits 4–7 clear. Such a byte did not come from a conforming writer, so a reader relies on none of its claims. Status *stored* claims only that the record is present.
+
 The memory size is `0` until the record first reaches *persisted* or higher. The writer then records the cell's memory size, and MUST NOT change it afterwards.
 
 ### Collision handling and chaining
@@ -259,7 +261,7 @@ Once a record is written, its **key, length and encoding never change**. This is
 Only these bytes are rewritten in place:
 
 - **Index slots**, as pointers are published, chains are built and chains are collapsed.
-- **Record labels.** A label update MUST be a merge: the new status is the higher of the existing and requested statuses, and each of bits 4–7 is the OR of the existing and requested bits. A status never decreases and a flag bit, once set, is never cleared. Because merges are monotonic and never touch the encoding, a reader always sees a consistent record.
+- **Record labels.** A label update MUST be a merge with the existing flags as a reader reads them ([Record flags](#record-flags)): the new status is the higher of the existing and requested statuses, and each of bits 4–7 is the OR of the existing and requested bits. A reserved status and the bits stored with it are therefore replaced by the requested flags. As a reader reads them, a status never decreases and a flag bit, once set, is never cleared. Because merges are monotonic and never touch the encoding, a reader always sees a consistent record.
 - **The version 1 or 2 header**: the database length and root hash.
 - **Version 3 header copies**, only through [header commits](#committing-a-header).
 
@@ -331,6 +333,8 @@ A writer MUST NOT write a byte at an offset that already holds encrypted content
 ## Reference implementation
 
 The reference implementation is in the `convex.etch` package of the Convex `convex-core` module (Java). `Etch` reads and writes the file format, and `EtchStore` binds it to the [CAD048](../048_stores/index.md) store abstraction. `EtchConfig` selects the version and cipher of new files. `EtchV3Header` implements the version 3 header, and `EtchKeyDerivation` the key derivations. `EtchRebuilder` repairs dirty files, and `EtchVerifier` validates a file offline.
+
+The reference implementation does not yet follow the rule for reserved status values in [Record flags](#record-flags): it compares a recorded status as a plain number and merges labels byte for byte.
 
 The design of version 3, including the rationale for its durability and encryption choices, is described in `convex-core/docs/ETCHv3.md` in the Convex repository. Class-level detail is in the Javadoc.
 
