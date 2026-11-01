@@ -77,13 +77,15 @@ The generic coded op, where the code component is a Byte Flag selecting the op s
 | `0xBB` | Query | vector of ops to execute with state rollback |
 | `0xBF` | Lambda | the function value |
 
+When the code component is an Integer rather than a Byte Flag, the op is Set: the Integer is the position of a local binding on the local binding stack, and the value component is the op whose result is stored there.
+
 ### `0xC1` Lookup
 
 ```
-0xC1 <Address or nil> <Symbol>
+0xC1 <Address op or nil> <Symbol>
 ```
 
-Dynamic lookup of a symbol in an account environment. The code component is the target account (`nil` for a lookup in the current environment).
+Dynamic lookup of a symbol in an account environment. The code component is an op giving the target account (`nil` for a lookup in the current environment).
 
 ### `0xC2` Let / `0xC3` Loop
 

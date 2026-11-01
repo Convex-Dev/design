@@ -89,15 +89,15 @@ For Performance reasons, Contexts are implemented as mutable Objects on the JVM.
 
 CVM operations are referred to as "Ops", which represent the fundamental executable code on the CVM. These can be considered as the "bytecode" of the CVM, and are typically produced by compilation of CVM code (which may be performed by either an on-chain compiler or an off-chain tool).
 
-CVM Ops are language agnostic - while they might typically be compiled from Convex Lisp source code, alternative language frontends such as Convex Scrypt exist which can produce equivalent Ops. Adventurous hackers are encoraged to experiment with compiling different languages to the CVM.
+CVM Ops are language agnostic: they are typically compiled from Convex Lisp source code, but any language frontend can produce equivalent Ops.
 
-All Ops are defined with a one-byte OpCode that identifies the type of Op, and defines what additional data is associated with the Op.
+Each Op is a CVM value. Its encoding, including the tag that identifies its type, is specified in [CAD033](../033_cvmtypes/index.md). The structures below show each Op's components.
 
 ### Constant
 
 ```
 Logical Structure:
-0xe0 <Value>
+Constant <Value>
 ```
 
 The `Constant` Op loads a single CVM value into the Context's Result Register.
@@ -106,7 +106,7 @@ The `Constant` Op loads a single CVM value into the Context's Result Register.
 
 ```
 Logical Structure:
-0xe1 [<FnOp1> <ArgOp1> <ArgOp2> ....]
+Invoke [<FnOp1> <ArgOp1> <ArgOp2> ....]
 ```
 
 The `Invoke` Op recursively executes a sequence of child Ops, and if all these execute successfully invokes the Function provided by the Result of the first child Op, with the results of the following child Ops passed as arguments.
@@ -117,7 +117,7 @@ The `Invoke` Op must throw a `:CAST` error if the first Op does not return a val
 
 ```
 Logical Structure:
-0xe2 [<TestOp1> <ResultOp1> <TestOp2> <ResultOp2> .... (optional ElseOp)]
+Cond [<TestOp1> <ResultOp1> <TestOp2> <ResultOp2> .... (optional ElseOp)]
 ```
 
 The `Cond` Op implements conditional evaluation of child Ops, expreseed as `TestOpX ResultOpX` pairs followed by an option `ElseOp`.
@@ -130,7 +130,7 @@ In the case that no test returns true then the result of `Cond` is the result of
 
 ```
 Logical Structure:
-0xe3 [<Op1> <Op2> <Op3> ....]
+Do [<Op1> <Op2> <Op3> ....]
 ```
 
 The `Do` Op implements sequential execution of multiple child Ops.
@@ -143,7 +143,7 @@ The final result of `Do` is the result of executong the last child Op. In case n
 
 ```
 Logical Structure:
-0xe4 <Syms> [<Op1> <Op2> <Op3> ....]
+Let <Syms> [<Op1> <Op2> <Op3> ....]
 ```
 
 The `Let` Op allows execution of a sequence of Ops with local bindings
@@ -152,7 +152,7 @@ The `Let` Op allows execution of a sequence of Ops with local bindings
 
 ```
 Logical Structure:
-0xe5 <Syms> [<Op1> <Op2> <Op3> ....]
+Loop <Syms> [<Op1> <Op2> <Op3> ....]
 ```
 
 The `Loop` Op allows execution of a sequence of Ops with local bindings similat to `Let`, except that it additionally serves as a target for `recur` allowing the construction of efficient looping constructs.
@@ -162,7 +162,7 @@ The `Loop` Op allows execution of a sequence of Ops with local bindings similat 
 
 ```
 Logical Structure:
-0xe6 [<SymOrSyntax> <ValueOp>]
+Def [<SymOrSyntax> <ValueOp>]
 ```
 
 The `Def` Op defines the value of a Symbol in the current Context's Environment.
@@ -189,19 +189,19 @@ The compiler also interprets a `def` with only one argument as having a `ValueOp
 
 ```
 Logical Structure:
-0xe7 [<AddressOp> <SymOp>]
+Lookup <AddressOp or nil> <Symbol>
 ```
 
-The `Lookup` Op performs lookup of a value for a Symbol in the current Context's Environment.
+The `Lookup` Op looks up the value of a Symbol in an account's Environment: the account given by the result of `AddressOp`, or the current account if `AddressOp` is `nil`.
 
 ###  Special
 
 ```
 Logical Structure:
-0xef <SpecialCode>
+Special <Index>
 ```
 
-Where: `<SpecialCode>` is a byte indicating the special symbol as defined below.
+Where `<Index>` is the index of the special symbol in the table below.
 
 Special Ops allow fast access to key values in the current Context, loading these into the Result Register. Special Ops are high performance ways to make certain information in the Context available to CVM Code.
 

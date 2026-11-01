@@ -432,12 +432,12 @@ Applications SHOULD use Symbols when referring to named values that need to be e
 Keywords are used for human readable values, e.g. names of keys in a larger data structure.
 
 ```
-0x32 <Count Byte = n> <n bytes UTF-8 String>
+0x33 <Count Byte = n> <n bytes UTF-8 String>
 ```
 
 A Keyword is encoded with the tag byte, an unsigned count byte `n`, and `n` bytes of UTF-8 encoded characters.
 
-The Keyword MUST have a length of 1-128 UTF-8 bytes. Any other length is invalid. This guarantees that all Symbols are embedded.
+The Keyword MUST have a length of 1-128 UTF-8 bytes. Any other length is invalid. This guarantees that all Keywords are embedded.
 
 Applications SHOULD use keywords for known values that may appear in other data structures, are intended to be short and need to be human readable. Reasonable examples include:
 - the `:name` keyword for a key value in a Map describing a person
@@ -509,11 +509,11 @@ A Map is a hash map from keys to values.
 ```
 If a map leaf cell:
 
-0x80 <VLQ Count = n> <Key><Value>... (key + value repeated n times, in order of key hashes)
+0x82 <VLQ Count = n> <Key><Value>... (key + value repeated n times, in order of key hashes)
 
 If a map tree cell:
 
-0x80 <VLQ Count = n> <Shift Byte> <Mask> <Child>(repeated 2-16 times)
+0x82 <VLQ Count = n> <Shift Byte> <Mask> <Child>(repeated 2-16 times)
 
 Where:
 - <Shift Byte>   specifies the hex position where the map branches (0 = at the first hex digit,.... 63 = last digit)
