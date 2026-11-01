@@ -72,23 +72,19 @@ An implementation MAY offer a combined snapshot-and-collect operation that retai
 
 The backup path MUST be new and MUST NOT overlap the store's GC filenames. Retaining a snapshot MUST NOT cause later GC recovery to delete it or merge its old contents back into the live store. Callers MUST finish persists begun before the cycle and close the original store and any older handles retaining its file before opening the snapshot. Live writes after handover use the collected store and do not change the snapshot.
 
-The JVM implementation retains the original through a hard link, avoiding a full-file copy. The backup must be on the same filesystem with hard-link support. On Windows, use the same NTFS volume. The collected store keeps the logical live path, including when installation under that filename is deferred by memory mappings. The old file's disk space remains allocated while the snapshot exists. Treat the snapshot as read-only; copy it to another filesystem for an independent backup.
-
-A snapshot left by a failed or interrupted operation is not a confirmed backup. The operator must inspect recovery state before using it: before cutover commits, a hard link can still refer to the source that recovery needs to modify.
+A snapshot left by a failed or interrupted operation is not a confirmed backup, and the operator must inspect recovery state before using it.
 
 ### Online checkpoint export
 
 An implementation MAY export an explicit root from an already-open store into a fresh, independent checkpoint while the source remains live. The exported root MUST be the supplied hash, even if the live root changes during export. Every reachable cell MUST be present before success; an unavailable root or missing descendant MUST fail the operation. Export MUST NOT require a source cutover, shutdown or application reference handover.
 
-The implementation MUST retain access to the chosen graph throughout copying, including overlapping collection and cancellation. Retaining old physical files for the duration of export does not add those entries to the collected live store's retention set. The JVM implementation uses private read leases managed by the shared GC coordinator; these leases can outlive closure of the application's source handle.
+The implementation MUST retain access to the chosen graph throughout copying, including overlapping collection and cancellation. Retaining old physical files for the duration of export does not add those entries to the collected live store's retention set.
 
-Copying MUST establish child persistence before recording a parent's persistence, and MUST preserve each entry's observed announcement status independently. A parent's announcement MUST NOT announce its descendants. Implementations MUST document status sampling under concurrent announcement upgrades. The JVM samples recorded status per entry from the files leased when export starts; later upgrades or upgrades in later generations need not appear in the checkpoint.
+Copying MUST establish child persistence before recording a parent's persistence, and MUST preserve each entry's observed announcement status independently. A parent's announcement MUST NOT announce its descendants. Implementations MUST document status sampling under concurrent announcement upgrades.
 
 Optional destination configuration overrides MUST change only explicitly specified fields over the source's effective configuration. Key resolution is inherited unless explicitly replaced. Version and encryption changes MUST be validated together, since only version 3 supports [encryption](../047_etch/index.md#encryption), and a newly created encrypted file MUST have a [fresh salt](../047_etch/index.md#file-salts).
 
-The child-first copy establishes destination completeness. Verification MUST be a separate function invoked at the caller's discretion, rather than an automatic export pass. The destination MUST be synced and closed before successful publication, so that a version 3 destination is [clean](../047_etch/index.md#clean-and-dirty-files). Existing destinations MUST NOT be overwritten, including concurrent creation. A failed or interrupted export MUST NOT advertise a partially copied file as a completed checkpoint. Publication is the commit point; subsequent temporary-file cleanup failure does not invalidate a completed export.
-
-The JVM API is `EtchStore.exportCheckpoint(rootHash, destination[, overrides[, keyResolver]])`. It shares the child-first tree copier with GC. Callers can separately invoke `EtchVerifier.verifyPersisted(etch)` on an open, quiescent checkpoint for destination-only completeness and persistence-status verification without a visited-hash set. It builds a private staging file beside the destination and publishes a hard link to that **newly built file**, not to the live source. The destination filesystem must support hard links; source and destination may be on different filesystems. This publication path supports Windows MBB mappings without requiring immediate staging-file deletion. File contents are forced before publication, while power-loss durability of the new directory entry remains platform/filesystem dependent.
+The child-first copy establishes destination completeness. Verification MUST be a separate function invoked at the caller's discretion, rather than an automatic export pass. The destination MUST be synced and closed before successful publication, so that a version 3 destination is [clean](../047_etch/index.md#clean-and-dirty-files). Existing destinations MUST NOT be overwritten, including concurrent creation. A failed or interrupted export MUST NOT advertise a partially copied file as a completed checkpoint. Publication is the commit point; subsequent temporary-file cleanup failure does not invalidate a completed export. Whether the published destination's directory entry survives power loss depends on the platform and filesystem.
 
 
 ### Crash recovery
@@ -102,6 +98,8 @@ Opening a store MUST first reconcile any interrupted collection state, and recov
 The original file is never modified during a cycle except by roll-back (which only adds entries and monotonically merges status), so a crash at any point loses at most the usual unflushed tail of writes.
 
 Recovery MUST NOT modify any file whose integrity it cannot establish, such as a [dirty](../047_etch/index.md#clean-and-dirty-files) version 3 file other than a never-checkpointed target. Opening then fails, and the operator restores a backup or [repairs](../047_etch/index.md#opening-a-dirty-file) the file explicitly. Versions 1 and 2 record no clean or dirty state, so recovery cannot detect damage a crash has done to their files: it treats them as intact and rolls back on a best-effort basis.
+
+Durable cutover across filesystem crashes, and crash recovery for backup snapshots, are not yet fully specified ([convex#748](https://github.com/Convex-Dev/convex/issues/748)).
 
 ### Store-to-store migration
 
@@ -124,7 +122,7 @@ Collection is then migration's special case: a fresh destination, root-tree cove
 | Write touching an unmigrated tree | 1× | one-off copy of that subtree (within the O(live data) total) |
 | Disk usage | one file | both files, transiently |
 
-Operators MUST have free disk space of at least the expected collected size before starting a cycle. Retaining a snapshot keeps the original file's disk space allocated after collection. The JVM's independent cutover verification also retains one hash per visited entry in memory; the sweep's INV-1 pruning does not require a visited-set.
+Operators MUST have free disk space of at least the expected collected size before starting a cycle. Retaining a snapshot keeps the original file's disk space allocated after collection.
 
 ### Generalisation
 
@@ -151,17 +149,13 @@ convex etch migrate -e source.etch --into dest.etch [--set-root]
 convex etch recover -e store.etch
 ```
 
-`etch gc` verifies completeness before cutover and fails without replacing the source if anything is missing, including a missing root. An unset or nil root is a valid empty store. The command reports sizes before and after; with `--backup`, it reports compaction rather than claiming the old file's space has been reclaimed. `--backup` and `--output` are mutually exclusive. Existing backup files are never overwritten. Encrypted stores use the normal source key options; both files retain the source encryption policy and require that key, and the collected file gets a fresh salt. `etch validate` checks structural integrity of a store independently.
+`etch gc` verifies completeness before cutover and fails without replacing the source if anything is missing, including a missing root. An unset or nil root is a valid empty store. The command reports sizes before and after; with `--backup`, it reports compaction rather than claiming the old file's space has been reclaimed. `--backup` and `--output` are mutually exclusive. The snapshot is a hard link to the old file, so the backup path must be on the same filesystem as the store (on Windows, the same NTFS volume). Existing backup files are never overwritten. Encrypted stores use the normal source key options; both files retain the source encryption policy and require that key, and the collected file gets a fresh salt. `etch validate` checks structural integrity of a store independently.
 
-## Reference implementation notes
+## Reference implementation
 
-In the Convex JVM implementation:
+The reference implementation is in the `convex.etch` package of the Convex `convex-core` module (Java). `EtchStore` provides the collection lifecycle and checkpoint export, `EtchGC` coordinates successive collections, and `EtchUtils` provides whole-store migration and the crash recovery that runs whenever a store is opened.
 
-- The lifecycle is `EtchStore.startGC()` / `transferGC()` / `verifyGC()` / `completeGC()` / `cancelGC()`. `completeGC(backupFile)` also retains the old store as a snapshot. Completion independently verifies the target even if the caller omitted `verifyGC()`. Whole-store migration is `EtchUtils.migrate`, and recovery is `EtchUtils.recover` (invoked by `EtchStore.create`).
-- Target files are named generationally (`store.etch~`, `~1`, …) off the store's logical base file. A completion marker names the current file; superseded files carry tombstones written before the marker. Metadata is forced to a temporary file and atomically replaced. Recovery without an identifiable live store fails before modifying the layout. The complete filesystem durability contract and crash-boundary tests remain tracked in [convex#748](https://github.com/Convex-Dev/convex/issues/748).
-- On Windows, the FFM `MemorySegment` backend releases mappings at close and is the default for Etch v2/v3 on Java 22+ when available. Etch v1, Java 21 and explicitly configured `MappedByteBuffer` stores can defer deletion and adoption; recovery follows the completion marker and retries on later opens.
-- `EtchGC` coordinates successive generations through one shared routing state, root lock and writer counter ([convex#746](https://github.com/Convex-Dev/convex/issues/746)). Each handle keeps its own caches and reference bindings. Closing an intermediate handle retains its file until older dependent handles close. Per-entry status preservation applies to live writes as well as the sweep, so pruning an already-copied parent preserves descendant announcement status ([convex#747](https://github.com/Convex-Dev/convex/issues/747)).
-- The full design rationale, invariant analysis and testing plan live in `convex-core/docs/ETCH_GC.md` in the [Convex repository](https://github.com/Convex-Dev/convex); regression coverage includes `EtchGCRecoveryTest`, `EtchConfiguredLifecycleTest`, `EtchCLITest`, `EtchEncryptionCLITest`, `StoreTransferTest` and `EtchStatusIntegrityTest`.
+The design, including file naming, the crash-point matrix, platform behaviour and the testing plan, is described in `convex-core/docs/ETCH_GC.md` in the [Convex repository](https://github.com/Convex-Dev/convex). Class-level detail is in the Javadoc.
 
 ## See also
 
