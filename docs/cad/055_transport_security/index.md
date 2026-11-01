@@ -79,11 +79,13 @@ With a service identity, clients can use every libpq `sslmode` up to `verify-ful
 
 ### Credentials
 
-TLS client certificates are not used for authorisation; each protocol keeps its own. Credentials sent by a protocol in cleartext, such as PostgreSQL's cleartext password authentication, are protected only when the connection uses TLS.
+TLS client certificates are not used for authorisation; each protocol keeps its own. Credentials sent by a protocol in cleartext, such as PostgreSQL's cleartext password authentication, are protected only when the connection uses TLS, so an endpoint that admits plaintext clients exposes any password sent to it.
 
-## Security properties
+## Security considerations
 
-- **In transit:** TLS gives confidentiality and integrity between the client and the endpoint that terminates TLS. With a proxy, the hop from proxy to server is protected only if the operator protects it.
+- **In transit:** TLS gives confidentiality and integrity between the client and the endpoint that terminates TLS. With a proxy, the hop from proxy to server is protected only if the operator protects it, and the server knows whether the client's connection was encrypted only from what the proxy reports.
+- **Downgrade:** anyone able to block a TLS handshake can strip TLS from a client that falls back to plaintext. A client that expects TLS SHOULD treat a failed handshake as a failed connection, and a server configured for TLS SHOULD accept plaintext only where its operator has chosen to admit it.
+- **Data before the handshake:** anything received before the TLS handshake completes arrived unprotected and MUST NOT be treated as part of the encrypted session. PostgreSQL servers in particular must discard bytes that follow an `SSLRequest` ([CVE-2021-23214](https://www.postgresql.org/support/security/CVE-2021-23214/)).
 - **Node identity:** binds the connection to the node key the client expected. It does not depend on certificate authorities or DNS, so neither a mis-issued certificate nor a hijacked hostname can impersonate the node. It also has no revocation service: a compromised TLS key stays acceptable until its certificate expires, so a short certificate lifetime limits the exposure.
 - **Service identity:** as strong as the client's trusted authorities and its hostname check.
 - **No new authority:** TLS grants nothing. Signed messages, protocol admission and each protocol's authorisation are unchanged, so a client that skips TLS gains no access it would not otherwise have.

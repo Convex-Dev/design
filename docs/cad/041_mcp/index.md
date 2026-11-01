@@ -103,14 +103,15 @@ Registered tools appear in `tools/list` responses and are dispatched by `toolCal
 
 ## Security Considerations
 
-- **Seed-based tools** (`transact`, `signAndSubmit`, `transfer`) carry the Ed25519 seed in the request, so anyone who can read the connection learns the key. They are safe only over an encrypted connection ([CAD055](../055_transport_security/index.md))
-- **Signing service tools** keep private keys on the server, so the client never handles a seed
+- **Seeds in transit** — tools that send or return an Ed25519 seed (`transact`, `sign`, `signAndSubmit`, `transfer`, `keyGen`, and the signing service's key import and export) expose the key to anyone who can read the connection. Seeds MUST travel only over a trusted, encrypted connection ([CAD055](../055_transport_security/index.md)), and servers SHOULD refuse to accept or return a seed over any other. Clients that can sign locally SHOULD use `prepare` / `submit` instead, so the seed never leaves them
+- **Signing service tools** keep private keys on the server; apart from key import and export, the client never handles a seed
+- **Browser access** — a server that a browser can reach, including one on localhost or a private network, needs the DNS-rebinding protection the MCP specification requires, which rests on checking the `Origin` header
 - **Queries** are read-only and require no authentication
 - **Sessions** are server-side and scoped to a single client connection
 
 ## Reference Implementations
 
-- **Server** — [`convex-restapi`](https://github.com/Convex-Dev/convex/tree/develop/convex-restapi) ships the `/mcp` endpoint as part of every Convex peer, covering the full tool and prompt set described above. It refuses seed-carrying requests over cleartext HTTP unless the client is on loopback or the operator has opted out, and treats `X-Forwarded-Proto: https` as HTTPS. It can be limited to an allow-list of `Origin` values; by default it accepts every origin, and requests without an `Origin` header always pass.
+- **Server** — [`convex-restapi`](https://github.com/Convex-Dev/convex/tree/develop/convex-restapi) ships the `/mcp` endpoint as part of every Convex peer, covering the full tool and prompt set described above.
 - **Claude Code plugin** — [`Convex-Dev/convex-plugin`](https://github.com/Convex-Dev/convex-plugin) is a one-line install that binds the peer's MCP endpoint, injects Convex terminology and tool-selection guidance, and ships convenience slash commands (`/convex:faucet`, `/convex:explore`) along with a Convex-Lisp-aware subagent.
 
 ## References
