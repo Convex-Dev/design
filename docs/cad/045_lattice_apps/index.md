@@ -151,10 +151,10 @@ authorisation mechanism.
 
 ### Timestamped records
 
-A timestamped record is a map with Keyword keys and an Integer `:timestamp`
-field. Its merge is whole-record LWW:
+A timestamped record is a map with Keyword keys and a `:timestamp` field holding
+an Integer in the 64-bit range. Its merge is whole-record LWW:
 
-- A received record without an Integer `:timestamp` is ignored.
+- A received record without such a `:timestamp` is ignored.
 - A held value without one, such as an unstamped empty container, is replaced by
   a received record.
 - Otherwise the record with the higher timestamp wins, and on a tie the held
@@ -238,6 +238,9 @@ The reference implementation is in the `convex.lattice` package of the Convex
 `convex-core` module. Its key abstract classes are `ALattice` (lattice
 definitions), `ALatticeComponent` (components), `ASignedComponent` (signing
 boundaries), `AOwnedMap` (owner partitions) and `LatticeHost` (published state).
+`Timestamped` implements timestamped records. The generic `LWWLattice` default
+for `:timestamp` maps differs: it reads a missing timestamp as 0 rather than
+ignoring the record.
 
 The design of lattice applications is described in
 `convex-core/docs/LATTICE_APPLICATIONS.md` in the Convex repository, which also
