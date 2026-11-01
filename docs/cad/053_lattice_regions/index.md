@@ -59,10 +59,10 @@ A node MAY host any subset of allocated regions. Abstractly, its root composes t
 | `:fs` | Filesystem | Owner Lattice of named [DLFS](/docs/cad/dlfs) drives | [CAD028](/docs/cad/dlfs) | Standard |
 | `:kv` | Key-Value | Owner Lattice of named key-value stores with per-entry merge | [CAD037](/docs/cad/kv_database) | Standard |
 | `:queue` | Queue | Owner Lattice of topics of partitioned, append-only streams | [CAD040](/docs/cad/lattice_queue) | Standard; its structure is still being refined |
-| `:p2p` | P2P | Peer-to-peer network state: the node registry, signed node records per node key | [CAD036](/docs/cad/lattice_node) for replication; the region's content in the `convex-p2p` reference implementation | Allocated; a specification is to be written |
+| `:p2p` | P2P | Peer-to-peer network state: the node registry, signed node records per node key, of which each node keeps the records it wants | [CAD036](/docs/cad/lattice_node) for replication; the region's content in the `convex-p2p` reference implementation | Allocated; a specification is to be written |
 | `:local` | Local | Peer-local state that is never replicated | [CAD024](/docs/cad/data_lattice) | Standard |
 | `:id` | Identity | Owner Lattice of signed P2P user identity records, separate from node records | `convex-p2p` reference implementation | Allocated; a specification is to be written |
-| `:kad` | Kademlia | Reserved for peer routing; merge semantics not decided | `convex-p2p` reference implementation | Reserved |
+| `:kad` | Kademlia | Reserved for peer routing: each node's own signed routing view under its node key, shareable with others; format and merge not decided | `convex-p2p` reference implementation | Reserved |
 | `:social` | Social | Owner Lattice of per-user social state: feeds, profiles, follows | `convex-social` reference implementation; used as the running example in [CAD045](/docs/cad/lattice_apps) | Allocated; a specification is to be written |
 | `:app` | Applications | Keyed Lattice of application lattices, keyed by application name | [CAD045](/docs/cad/lattice_apps) | Allocated; not yet in the core root |
 | `:convex` | Convex networks | Map Lattice from network ID to each network's peer Orders, the content of a Belief | [CAD054](/docs/cad/convex_region) (draft) | Reserved; not yet hosted |
