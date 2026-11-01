@@ -9,12 +9,11 @@ Root regions are ecosystem-owned and allocated by the Convex Foundation. They ar
 ## Scope
 
 This CAD is a **namespace and semantic-definition registry**. Its lattice column
-describes a region's data and merge semantics, not a mandatory implementation
-class. [CAD024](/docs/cad/data_lattice) defines the abstract lattice vocabulary,
-[CAD038](/docs/cad/lattice_auth) defines authorisation and
-[CAD045](/docs/cad/lattice_apps) specifies the usual component implementation.
-Implementations normally assemble region components under a host; they MUST
-preserve each registered region's meaning regardless of their class hierarchy.
+names a region's data and merge semantics in the vocabulary of
+[CAD024](/docs/cad/data_lattice). [CAD038](/docs/cad/lattice_auth) defines
+authorisation and [CAD045](/docs/cad/lattice_apps) how applications use regions.
+Implementations MUST preserve each registered region's meaning, however they are
+structured.
 
 ## Motivation
 
@@ -38,7 +37,7 @@ Regions are allocated by the Convex Foundation, by a change to this CAD. A regio
 
 ### Hosting
 
-A node MAY host any subset of allocated regions. Abstractly, its root composes those regions' semantics; normally its host assembles the corresponding CAD045 components. Incoming regions outside its interests are ignored, and publication preserves unrelated state already held. This does not require a monolithic root lattice object.
+A node MAY host any subset of allocated regions. Its root composes those regions' semantics. Incoming regions outside its interests are ignored, and publication preserves unrelated state already held.
 
 ### Status
 
