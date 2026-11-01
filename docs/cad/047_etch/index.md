@@ -334,7 +334,7 @@ A writer MUST NOT write a byte at an offset that already holds encrypted content
 
 The reference implementation is in the `convex.etch` package of the Convex `convex-core` module (Java). `Etch` reads and writes the file format, and `EtchStore` binds it to the [CAD048](../048_stores/index.md) store abstraction. `EtchConfig` selects the version and cipher of new files. `EtchV3Header` implements the version 3 header, and `EtchKeyDerivation` the key derivations. `EtchRebuilder` repairs dirty files, and `EtchVerifier` validates a file offline.
 
-The reference implementation does not yet follow the rule for reserved status values in [Record flags](#record-flags): it compares a recorded status as a plain number and merges labels byte for byte.
+The reference implementation does not yet follow the rule for reserved status values in [Record flags](#record-flags).
 
 The design of version 3, including the rationale for its durability and encryption choices, is described in `convex-core/docs/ETCHv3.md` in the Convex repository. Class-level detail is in the Javadoc.
 
