@@ -58,8 +58,9 @@ implementation structures the code that applies them.
 
 A custom lattice type is appropriate when data needs a merge rule that the
 standard types do not provide. Named children alone do not need one: each child
-can have its own component. A custom merge MUST satisfy the merge properties of
-CAD024. On an exact tie it SHOULD keep the own value, as CAD024 does; it MAY
+can have its own component. A custom merge SHOULD satisfy the merge properties of
+CAD024; how it merges is the application's decision, and a merge without them
+gives up the convergence they guarantee. On an exact tie it SHOULD keep the own value, as CAD024 does; it MAY
 instead define a symmetric tiebreaker where its domain needs equal-priority
 values to converge immediately. Merge MUST handle absent values. An empty
 destination MUST NOT bypass validation of received values or owner verification.

@@ -125,7 +125,7 @@ The merge model extends hierarchically through the entire Lattice structure. The
 
 A Lattice Type defines the merge semantics for a particular kind of value. Every lattice type MUST define:
 
-- `merge(ownValue, otherValue)` — the core merge function, which MUST satisfy the merge properties and own-value tie rule above
+- `merge(ownValue, otherValue)` — the core merge function, which SHOULD satisfy the merge properties and own-value tie rule above; the standard lattice types below do
 - `zero` — the identity element for valid, authorised values (i.e. `merge(zero, x) = x` for such `x`); foreign values still undergo validation
 - `validate(value)` — validation that a received value is well-formed for this lattice type
 - `child(key)` — returns the child lattice type for a given key, or nil if the lattice has no defined child structure at that key

@@ -238,7 +238,7 @@ This CAD defines one setting:
 
 A database merges with a **merge policy**: a function that takes two states of the database, the established (own) state and an incoming one, and returns the merged state. Convex SQL specifies the data format, not how concurrent writes combine. Whatever constructs a database, normally the application that uses it, supplies its policy. There is no default.
 
-An implementation MUST merge a database with its policy on every route: an incoming database state, a value delivered to a path below the database, the publication of a transaction, and a replica from another node. A policy MUST satisfy the merge properties of [CAD024](../024_data_lattice/index.md#merge-properties-and-tie-preference), as every custom merge must ([CAD045](../045_lattice_apps/index.md#composition)).
+An implementation MUST merge a database with its policy on every route: an incoming database state, a value delivered to a path below the database, the publication of a transaction, and a replica from another node. A policy SHOULD satisfy the merge properties of [CAD024](../024_data_lattice/index.md#merge-properties-and-tie-preference), as every custom merge should ([CAD045](../045_lattice_apps/index.md#composition)).
 
 #### Path Delivery
 
