@@ -60,9 +60,9 @@ A custom lattice type is appropriate when data needs a merge rule that the
 standard types do not provide. Named children alone do not need one: each child
 can have its own component. A custom merge MUST satisfy the merge properties of
 CAD024. On an exact tie it SHOULD keep the own value, as CAD024 does; it MAY
-instead define a symmetric tiebreaker where its domain needs equal-priority values
-to converge immediately. Merge MUST handle absent values. An empty destination MUST NOT
-bypass validation of received values or owner verification.
+instead define a symmetric tiebreaker where its domain needs equal-priority
+values to converge immediately. Merge MUST handle absent values. An empty
+destination MUST NOT bypass validation of received values or owner verification.
 
 A lattice's zero value MUST have the correct container type for its level. A
 component MAY construct a missing container from it when a write changes state,
@@ -101,8 +101,8 @@ A value received from another node is delivered to the component for its path.
 
 - Delivering a whole value and delivering the same data at a path within it MUST
   give the same result, under the same merge and authorisation rules.
-- A component MUST ignore incoming regions it does not serve, and MUST keep the
-  regions it already holds.
+- A component MUST ignore incoming regions it does not serve, and MUST NOT remove
+  such regions that it already holds.
 - Delivery does not publish local edits. Receiving merges tolerate duplicate
   delivery, as merge is idempotent.
 
