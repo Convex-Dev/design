@@ -257,7 +257,7 @@ An entry without a ctime carries only rows, and the policy decides whether they 
 
 Each owner's databases are signed with an Ed25519 key pair ([CAD038](../038_lattice_auth/index.md)). A node accepts a replica only if its signature verifies and its signer is authorised for the owner it is published under. A node applies the same check to its own replica, and refuses to export one that it would refuse to accept.
 
-When an [owner verifier](../038_lattice_auth/index.md#owner-verifier) is supplied, it decides who is authorised, for every owner. Without one, an owner that is an account key, or a `did:key` that denotes one, MUST be the signer, and any other owner, such as an address or another DID, MUST be refused.
+Which signers are authorised for an owner is decided as specified in [CAD038](../038_lattice_auth/index.md#owner-verifier).
 
 The signed state per owner is:
 

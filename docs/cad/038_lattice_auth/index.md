@@ -4,16 +4,15 @@
 
 Lattice Authentication defines how the [Lattice](/docs/cad/data_lattice) validates ownership and authenticity of incoming values during merge operations. Since lattice merges combine data from untrusted sources, every incoming signed value must be verified before it is accepted into the local state.
 
-The authentication model is built into the `OwnerLattice` merge path, operates at O(delta) cost (only verifying entries that differ), and is safe by default: incoming data that cannot be positively verified is rejected.
+The authentication model is built into the Owner Lattice merge, operates at O(delta) cost (only verifying entries that differ), and is safe by default: incoming data that cannot be positively verified is rejected.
 
 ## Scope
 
 This CAD defines **authorisation semantics**, independently of a particular
 component or lattice class hierarchy. [CAD024](/docs/cad/data_lattice) defines
-value and merge semantics. [CAD045](/docs/cad/lattice_apps) specifies the normal
-implementation through components that bind an owner rule and delegate to reusable
-owner and signed lattices. [CAD035](/docs/cad/cursors) supplies storage and signing
-view mechanisms; merely navigating a cursor grants no authority.
+value and merge semantics. [CAD045](/docs/cad/lattice_apps) specifies how
+applications author and merge signed data under these rules. Navigating to a path
+grants no authority.
 
 An abstract Owner Lattice describes per-owner merge semantics. It does not
 require map keys to be public keys or require applications to subclass a lattice.
@@ -35,7 +34,7 @@ This is a fundamental property of the lattice: **merge is the security boundary*
 ### Design Principles
 
 1. **Verify on merge** — authentication happens inside the merge operation, not at the transport layer
-2. **O(delta) verification** — only changed entries are verified, via the keyed `MergeFunction` in `mergeDifferences`
+2. **O(delta) verification** — only changed entries are verified, via a [keyed merge](#keyed-merge)
 3. **Safe by default** — an unknown or unresolved owner is rejected. Direct public-key ownership uses equality; indirect ownership requires an explicit authorisation rule
 4. **Flexible ownership** — the same lattice structure supports multiple owner identity types without changes to the merge infrastructure
 
@@ -43,7 +42,7 @@ This is a fundamental property of the lattice: **merge is the security boundary*
 
 ### Owner Identity Types
 
-The OwnerLattice maps owner identities to signed values. The owner key determines the verification scheme. Three owner types SHOULD be supported:
+An Owner Lattice maps owner identities to signed values. The owner key determines the verification scheme. Three owner types SHOULD be supported:
 
 | Owner Type | Key Format | Verification | State Required |
 |-----------|------------|-------------|----------------|
@@ -68,21 +67,20 @@ order these checks for efficiency. Rejected entries leave the established owner
 slot unchanged. A malformed containing value may abort the atomic merge.
 
 Whole-map delivery and direct delivery to an owner slot MUST apply the same rule.
-An incoming path MUST NOT cross into an unsigned envelope interior. Payload
-validation follows the value lattice; Java type parameters do not validate
-received cells.
+An incoming path MUST NOT cross into an unsigned envelope interior. The payload
+MUST be validated against the payload lattice.
 
 ### Keyed Merge
 
-Verification requires access to the map key during merge. The merge infrastructure provides a keyed merge method that receives `(key, ownValue, otherValue)` for each entry that differs between the two maps. This ensures:
-
-- **O(delta) cost** — identical entries are skipped entirely
-- **Key availability** — the owner key is passed to the merge function
-- **Backward compatibility** — callers not using keyed merge are unaffected
+Verification needs the map key during merge. A keyed merge receives `(key, ownValue, otherValue)` for each entry that differs between the two maps, so the owner key is available to the check and identical entries are skipped entirely (O(delta) cost).
 
 ### Owner Verifier
 
-An ownership boundary binds a verifier: a predicate taking `(ownerIdentity, signerKey)` and returning whether that key is authorised for the owner. In the component implementation, the component supplies the rule and binds it to its owner lattice; context supplies signing capabilities rather than replacing the rule. This supports:
+An ownership boundary binds a verifier: a predicate taking `(ownerIdentity, signerKey)` and returning whether that key is authorised for the owner. A supplied signing capability never replaces it.
+
+When a verifier is supplied, it decides for every owner. Without one, an owner that directly denotes a public key, either a 32-byte public key or a `did:key` DID, MUST be the signer's key, and any other owner MUST be refused.
+
+A verifier supports:
 
 - **Single-key owners** — one public key per owner
 - **Multi-key owners** — organisations with multiple authorised signers
@@ -91,13 +89,11 @@ An ownership boundary binds a verifier: a predicate taking `(ownerIdentity, sign
 
 #### Public Key Owners
 
-For 32-byte public key owners, verification is a direct equality check:
+A 32-byte owner key denotes that Ed25519 public key. Without a verifier, it is checked by direct equality, which needs no external state:
 
 ```
 ownerKey == signerKey
 ```
-
-This is handled inline without consulting the verifier, as it requires no external state.
 
 #### Address Owners
 
@@ -113,17 +109,17 @@ For string owners containing DID identifiers, the verifier resolves the DID:
 | `did:convex:1337` | Resolve account identity and authorised keys under CAD043 and CAD004 |
 | `did:web:example.com` | Fetch DID document, extract verification methods |
 
-The `did:key:` method is a pure computation. Stateful methods may require network or state lookups; resolve and refresh that information outside atomic merge callbacks. Verifiers used by shared components MUST be thread-safe and use the available authority view. These examples do not replace the method and verification-relationship rules in CAD043.
+The `did:key:` method is a pure computation. Stateful methods may need network or state lookups: a verifier resolves and refreshes that information outside the merge, and during merge checks against the information it already holds. These examples do not replace the method and verification-relationship rules in CAD043.
 
 ### Safety Properties
 
 The authentication model is safe by default:
 
-1. **No verifier, blob owner** — direct equality check, always deterministic
-2. **No verifier, indirect owner** — reject; the normal owned-map components require an explicit verifier
+1. **No verifier, owner denotes a public key** — direct equality check, always deterministic
+2. **No verifier, indirect owner** — reject
 3. **Verifier present, verification fails** — merge rejected, own value preserved
 4. **Verifier present, verification passes** — proceed to signature check
-5. **Signature invalid** — merge rejected by SignedLattice
+5. **Signature invalid** — merge rejected, own value preserved
 6. **Authorisation, signature and payload validation pass** — value may participate in its owner-slot merge
 
 The two-layer check (owner authorisation + signature validity) means:
@@ -154,33 +150,14 @@ convergence requiring synthesis is then for an authorised participant to complet
 ## Lattice Composition
 
 The abstract composition is an owner map whose entries are signed values governed
-by a payload lattice. It describes semantics independently of storage wrappers.
-The usual Java implementation is an `OwnedMap` or `OwnedIndex` component using an
-instance-bound owner lattice. `KeyOwnedIndex` supplies public-key equality.
+by a payload lattice: an Owner Lattice of Signed Lattices
+([CAD024](/docs/cad/data_lattice)).
 
-Owned-map components merge and reconcile publication conflicts using public
-information only. They MUST NOT resolve private signing capabilities. If merging
-would require a newly signed payload, they retain the established envelope until
-an authorised component authors a result. Components which re-sign MUST define
-an explicit key-resolution strategy; the containing map supplies no implicit
-signer. This is separate from the public verifier which determines which keys
-are authorised for an owner.
-
-Signed domain components and independent `SignedComponent` drafts
-are specified in CAD045. CAD038 governs authorisation for both. They take an
-explicit signer function, which may resolve keys when called, without requiring
-a signing context. Its returned envelope MUST contain exactly the requested
-payload, a valid signature and an authorised signer. The public owner verifier
-remains authoritative regardless of the signing capability supplied. A draft may
-remain unsigned while private; publication into a signed slot requires an
-authorised envelope.
-
-The older Java `OwnerLattice` API resolves its owner rule from the merge context
-rather than binding it to the lattice instance. Without a context verifier it
-applies the same fail-closed default: an owner that directly denotes an account
-key, such as a public key or `did:key` DID, must be the signer, and any other
-owner is refused. New applications SHOULD use the owned-map components, which
-require a verifier at construction.
+Merging owner maps, and resolving publication conflicts in them, uses public
+information only: signatures, the owner verifier and the payload merge. A signer
+is supplied separately from the verifier and never replaces it. CAD045 specifies
+how applications supply signers and author signed values, including unsigned
+drafts.
 
 ## UCAN Capability Tokens
 
@@ -304,14 +281,14 @@ The two-layer verification model defends against several attack vectors:
 |--------|---------|
 | **Impersonation** — attacker signs data and places under victim's owner key | Owner verification rejects: signer not authorised for owner |
 | **Replay** — attacker replays victim's signed data under attacker's owner key | Owner verification rejects: victim's key not authorised for attacker's owner |
-| **Signature forgery** — attacker creates data with invalid signature | SignedLattice rejects: Ed25519 signature check fails |
+| **Signature forgery** — attacker creates data with invalid signature | Signature check rejects: Ed25519 verification fails |
 | **Key confusion** — valid signature but embedded key differs from owner | Owner verification rejects: embedded signer key != owner key (for public key owners) |
 | **Issuer spoofing** — attacker signs a UCAN with their own key and names a victim in the `kid` header | Verification key is bound to the `iss` DID's embedded public key; the `kid` header is ignored, so a token only validates for the key that actually signed it |
 | **Capability prefix escape** — a grant on `w/notes` is abused to reach the sibling `w/notesSECRET` | Resource matching is path-segment-boundary aware; a shared textual prefix does not cover a sibling resource |
 | **Fail-open delegation** — a truncated or empty `with` is treated as an implicit wildcard | Empty or absent resources fail closed and cover nothing; wildcards must be explicit |
 | **Rogue root** — attacker roots a delegation chain over a victim's resource, signed with their own key | Root authority: the root issuer MUST be the resource owner (self-sovereign) or an authority the trust policy accepts for that owner (custodial); a resource that cannot be anchored to an accepted root grants nothing |
 
-Production deployments SHOULD always configure an owner verifier for Address and DID owners. Without a verifier, these owner types fall back to lenient mode (accept all), which is suitable only for development and testing.
+Without an owner verifier, Address owners and DID owners other than `did:key` are refused ([Owner Verifier](#owner-verifier)). A deployment that accepts such owners configures a verifier for them.
 
 ## Reference Implementation
 
@@ -321,56 +298,15 @@ The reference implementation is in the Convex `convex-core` module (Java).
 
 | Concept | Class | Package |
 |---------|-------|---------|
-| Keyed merge function | `MergeFunction` | `convex.core.util` |
-| Owned-map components | `OwnedMap`, `OwnedIndex`, `KeyOwnedIndex` | `convex.lattice` |
-| Component capabilities | `LatticeContext` | `convex.lattice` |
-| Instance-bound owner rules | `OwnerMapLattice`, `OwnerIndexLattice`, `OwnerKeyLattice` | `convex.lattice.generic` |
-| Legacy context-verified owner map | `OwnerLattice` | `convex.lattice.generic` |
-| Signed value merge | `SignedLattice` | `convex.lattice.generic` |
-| O(delta) map merge | `AHashMap.mergeDifferences` | `convex.core.data` |
-| UCAN capability & resource/ability matching | `Capability` | `convex.auth.ucan` |
-| UCAN token (JWT encode/decode, `iss`-bound signature) | `UCAN` | `convex.auth.ucan` |
-| UCAN validation (temporal bounds, proof chain) | `UCANValidator` | `convex.auth.ucan` |
-
-The `OwnerLatticeTest` class provides comprehensive test coverage including adversarial scenarios (impersonation, replay attacks, signature forgery).
-
-### Example: Setting Up Owner Verification
-
-This complete local example supplies a verifier to a component. The example DID
-and authority predicate are test fixtures, not an implementation of a DID method.
-A deployed resolver follows CAD043 and supplies its authority view here.
-
-```java
-import convex.core.crypto.AKeyPair;
-import convex.core.data.AString;
-import convex.core.data.AccountKey;
-import convex.core.data.Strings;
-import convex.core.data.prim.AInteger;
-import convex.core.data.prim.CVMLong;
-import convex.lattice.OwnedIndex;
-import convex.lattice.cursor.Root;
-import convex.lattice.generic.MaxLattice;
-
-public class OwnerExample {
-    public static void main(String[] args) {
-        var key = AKeyPair.createSeeded(4101);
-        AString owner = Strings.create("did:example:team");
-        var scores = new OwnedIndex<AString, AInteger>(
-            new Root<>(), MaxLattice.INSTANCE,
-            (AString identity, AccountKey signer) ->
-                owner.equals(identity) && key.getAccountKey().equals(signer));
-        var incoming = key.signData(CVMLong.ONE);
-        scores.mergeAt(incoming, owner);
-        if (!incoming.equals(scores.get(owner))) throw new AssertionError();
-        scores.sync();
-    }
-}
-```
+| Owner partitions | `AOwnedMap` | `convex.lattice` |
+| Owner verification default | `LatticeContext.verifyOwner` | `convex.lattice` |
+| Owner and signed value lattices | `AOwnerLattice`, `SignedLattice` | `convex.lattice.generic` |
+| UCAN tokens and validation | `UCAN`, `UCANValidator`, `Capability` | `convex.auth.ucan` |
 
 ## See Also
 
 - [CAD002: CVM Values](/docs/cad/values) — Value types including AccountKey and Address
 - [CAD024: Lattice](/docs/cad/data_lattice) — Lattice merge foundations
-- [CAD035: Lattice Cursors](/docs/cad/cursors) — Cursor system and LatticeContext
+- [CAD045: Lattice Applications](/docs/cad/lattice_apps) — Authoring signed data
 - [CAD036: Lattice Node](/docs/cad/lattice_node) — Network replication where authentication is applied
-- [CAD037: KV Database](/docs/cad/kv_database) — KV store using OwnerLattice authentication
+- [CAD037: KV Database](/docs/cad/kv_database) — KV store using owner authentication
