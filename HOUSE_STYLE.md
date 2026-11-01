@@ -57,6 +57,10 @@ Dry and occasional is fine — a well-placed aside in a tutorial keeps a reader 
 
 Blog posts are the one surface with room for voice: opinion, historical context, a dry aside. The banned list still applies, claims still need sources, and a post about a feature states the release version and links the relevant CAD or docs page. Posts are dated — reference only what existed at the post's date. Write feature-forward: what the reader can now do, not a changelog of fixes.
 
+Titles are short enough to read well in the sidebar: a compact paradox or a plain claim ("Memory is money", "Garbage collecting an immutable universe"). Detail that would make a subtitle belongs in the lede, not the title.
+
+Watch for framing tics repeated across posts: the same "honest caveat" move, the same shape of closing line, the same template phrases. Any one instance may be fine; the repetition is what makes a set of posts read as formula, so check a new post against its neighbours.
+
 ---
 
 ## 2. Honesty
