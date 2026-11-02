@@ -268,7 +268,7 @@ Lattice values are Merkle trees that may reference data not yet available locall
 1. Decode the received value against the selected group's serving store
 2. If an authenticated source omitted data, request the missing hash from that source
 3. Retry decoding until the complete value is available or acquisition fails
-4. Apply size and ingress policy to the complete value
+4. Apply ingress policy to the complete value
 5. Offer only the complete value to the authoritative lattice merge
 
 An unverified connection MUST supply a complete value and MUST NOT trigger
@@ -314,10 +314,10 @@ Receivers reconstruct the full value by:
 2. Resolving the top cell's references
 3. Acquiring any still-missing data from peers
 
-The maximum complete inbound lattice value and the maximum encoded propagation
-message are separate limits. Implementations MUST bound both. A complete value
-may be much larger than one message because its independently addressable cells
-can be transferred in bounded DATA batches or acquired by hash.
+Nodes MUST bound the encoded size of each network message. Lattice propagation
+MUST NOT impose a size limit on the value reachable from the announced root.
+A small delta can refer to a large tree already held by the receiver. Each
+message that supplies missing cells is subject to the same per-message rule.
 
 ### Update Propagation
 

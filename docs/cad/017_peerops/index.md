@@ -65,7 +65,7 @@ CPoS Beliefs have the per-message limit only.
 | Per-message | `maxDeltaMessageSize` | `:max-belief-delta-message-size` | 4 MiB |
 | Total broadcast | `maxDeltaBroadcastSize` | — | 16 MiB |
 
-The broadcast limit MUST NOT be set below the per-message limit. Complete inbound values are governed by a separate size policy and are not affected by these settings.
+The broadcast limit MUST NOT be set below the per-message limit. A lattice root can reference any amount of data already held by the receiver ([CAD036](../036_lattice_node/index.md)).
 
 Operators SHOULD leave these at their defaults unless they have measured a reason to change them. Raising them trades memory for fewer round trips on large updates; lowering them does the reverse. Neither affects correctness: a dropped `:DATA` batch is recoverable through `DATA_REQUEST` or an application pull path.
 
