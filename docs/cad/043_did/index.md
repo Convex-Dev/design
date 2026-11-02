@@ -91,6 +91,22 @@ Convex peers SHOULD serve DID documents at the standard `did:web` resolution pat
 
 Per the [did:web method specification](https://w3c-ccg.github.io/did-method-web/), colons in the method-specific identifier map to `/` in the resolution URL, and a non-default port MUST be percent-encoded (`did:web:example.com%3A8080:13`). Peers serving on non-default ports MUST construct document `id` values accordingly, so that the served `id` matches the DID being dereferenced.
 
+#### Lattice nodes
+
+A DID can name a lattice node ([CAD036](../036_lattice_node/index.md)). Its document gives the node's key and may give where to reach it:
+
+- **Node key**: the Ed25519 key of a verification method in this document, embedded in `authentication` or referenced from it, whose `controller` is the DID, of type `Multikey`, `Ed25519VerificationKey2020`, `JsonWebKey` or `JsonWebKey2020`. Several keys may qualify, as during a rotation. A node is admitted only once it proves one of them by the lattice challenge. `alsoKnownAs` is not used.
+- **Endpoints**: the `serviceEndpoint` URLs of services whose `type` is, or includes, `ConvexLatticeNode`. Each is a transport URI of the node, such as `tls://host:port` or `tcp://host:port`, and they are alternatives. Map values and transports a client does not support are skipped. With no such service, the node is located by its key, through the node records a client holds.
+- A document with duplicate service ids or duplicate verification method ids is refused.
+
+```json
+"service": [{
+  "id": "did:web:files.example.com#lattice",
+  "type": "ConvexLatticeNode",
+  "serviceEndpoint": ["tls://files.example.com:19888", "tcp://files.example.com:19888"]
+}]
+```
+
 ## DID Documents
 
 A Convex DID document follows the [W3C DID Core](https://www.w3.org/TR/did-core/) structure. For user accounts with an Ed25519 key, the document includes a verification method and authentication relationship:
