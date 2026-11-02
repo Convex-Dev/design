@@ -86,7 +86,7 @@ This enables:
 
 Convex peers SHOULD serve DID documents at the standard `did:web` resolution paths:
 
-- `GET /.well-known/did.json` — the peer's own DID document
+- `GET /.well-known/did.json` — the peer's own DID document, with the peer key as its verification method and no `alsoKnownAs`
 - `GET /{identifier}/did.json` — DID document for an account or CNS name
 
 Per the [did:web method specification](https://w3c-ccg.github.io/did-method-web/), colons in the method-specific identifier map to `/` in the resolution URL, and a non-default port MUST be percent-encoded (`did:web:example.com%3A8080:13`). Peers serving on non-default ports MUST construct document `id` values accordingly, so that the served `id` matches the DID being dereferenced.
@@ -113,38 +113,34 @@ A Convex DID document follows the [W3C DID Core](https://www.w3.org/TR/did-core/
 
 ```json
 {
-  "@context": "https://www.w3.org/ns/did/v1",
+  "@context": ["https://www.w3.org/ns/did/v1", "https://w3id.org/security/multikey/v1"],
   "id": "did:web:peer.convex.live:13",
   "controller": "did:web:peer.convex.live:13",
   "verificationMethod": [{
-    "id": "did:web:peer.convex.live:13#key-1",
-    "type": "Ed25519VerificationMethod2020",
+    "id": "did:web:peer.convex.live:13#z6Mkf5rGMoatrSj1...",
+    "type": "Multikey",
     "controller": "did:web:peer.convex.live:13",
     "publicKeyMultibase": "z6Mkf5rGMoatrSj1..."
   }],
-  "authentication": ["did:web:peer.convex.live:13#key-1"],
-  "alsoKnownAs": [
-    "did:convex:13",
-    "did:key:z6Mkf5rGMoatrSj1..."
-  ]
+  "authentication": ["did:web:peer.convex.live:13#z6Mkf5rGMoatrSj1..."],
+  "alsoKnownAs": ["did:convex:13"]
 }
 ```
 
+The key is a [`Multikey`](https://www.w3.org/TR/cid-1.0/#Multikey) verification method: `publicKeyMultibase` is the multicodec header `0xed01` followed by the 32 key bytes, in base58-btc with the `z` prefix, and the method is identified by that encoding, as in `did:key` documents. The key's `did:key` is `did:key:` followed by the same encoding. The Multikey context is listed because the DID 1.0 context does not define `Multikey`.
+
 ### `alsoKnownAs`
 
-DID documents SHOULD include an [`alsoKnownAs`](https://www.w3.org/TR/did-core/#also-known-as) property linking equivalent identifiers across methods:
+Account documents MUST include an [`alsoKnownAs`](https://www.w3.org/TR/did-core/#also-known-as) property naming the canonical account DID (`did:convex:<address>`) the document resolves to. It is how a verifier pins the stable account behind a named DID, which can be repointed.
 
-- **`did:convex`** — always included, mapping to the canonical on-chain account address
-- **`did:key`** — included when the account has an Ed25519 public key, using the [multicodec](https://github.com/multiformats/multicodec) prefix `0xed01` for Ed25519
-
-This enables verifiers to confirm that a `did:web`, `did:convex`, and `did:key` identifier all refer to the same subject.
+`alsoKnownAs` proves nothing by itself, so a verifier does not take keys from it: it takes the key from the verification method and confirms it with a proof. The key's `did:key` is not listed.
 
 ### Named DID documents
 
 For a named DID (e.g. `did:convex:id.foo`):
 
 - `id` is the named form (`did:convex:id.foo`, or the `did:web` equivalent)
-- `alsoKnownAs` MUST include the canonical account DID currently resolved to (e.g. `did:convex:13`), plus `did:key` where an Ed25519 key exists
+- `alsoKnownAs` MUST include the canonical account DID currently resolved to (e.g. `did:convex:13`)
 - `controller` SHOULD reflect the party able to change the resolution — the CNS record controller — expressed as a `did:convex` account DID where the controller is a plain account. Where the controller is a complex trust monitor, `controller` MAY default to the document's own `id`.
 - Where the CNS record resolves to a DID registry record, document content (services, additional verification methods) is drawn from the stored record, and resolution metadata includes `created`, `updated` and `deactivated` from the record.
 
