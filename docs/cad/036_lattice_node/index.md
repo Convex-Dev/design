@@ -116,8 +116,11 @@ separate peers, trust and limits.
 The service running the node configures its groups; the generic node host SHOULD
 NOT create or infer a default group. A node with no groups is a valid local
 store-backed lattice host. Attaching a group to a node gives it only the merge
-destination: the group SHOULD take its signing key, filters and peer policy from
-its own configuration, not inherit them from the node.
+destination: the group SHOULD take its transport identity, filters and peer policy
+from its own configuration, not inherit them from the node. A group's key proves
+its identity in challenge and response and signs nothing else. A group MUST NOT
+sign lattice data: signing belongs to the applications' own signers
+([CAD045](/docs/cad/lattice_apps)).
 
 An inbound socket MUST be assigned to at most one group. Assignment selects a
 serving capability but does not authenticate the remote. Only a live possession
