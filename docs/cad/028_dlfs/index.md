@@ -355,7 +355,7 @@ DLFS drives replicate via Lattice Nodes (CAD036).
 
 When drive state changes:
 1. Root cursor sync publishes the authoritative Lattice Node value
-2. The node independently notifies each application-configured propagation group
+2. The node independently notifies each propagation group the service configured
 3. A group broadcasts its filtered, delta-encoded LATTICE_VALUE to its routes
 4. Peers merge received state using DLFSLattice
 5. Authenticated sources may supply missing data via DATA_REQUEST
@@ -408,7 +408,8 @@ Value identity is determined by encoding equality. Value ID is SHA3-256 hash of 
 
 ## Reference Implementation
 
-A reference implementation is provided in the Convex `convex-core` module (Java).
+A reference implementation is provided in the Convex `convex-core` and
+`convex-dlfs` modules (Java).
 
 ### Classes
 
@@ -418,6 +419,7 @@ A reference implementation is provided in the Convex `convex-core` module (Java)
 | DLFS Node utilities | `DLFSNode` | `convex.lattice.fs` |
 | Local Drive | `DLFSLocal` | `convex.lattice.fs.impl` |
 | Java NIO FileSystem | `DLFileSystem` | `convex.lattice.fs` |
+| Hosted drives | `DLFSApplication`, `DLFSDrive` | `convex.dlfs` |
 
 ### Node Structure Constants
 
@@ -434,66 +436,66 @@ public static final int POS_MTIME = 5;    // Optional content modification time
 ### Example: Local Drive with Cursor
 
 ```java
-// Create local DLFS drive
-AStore store = EtchStore.createTemp();
-DLFSLocal drive = DLFSLocal.create(store);
+// Create a local DLFS drive in memory
+DLFSLocal drive = DLFS.createLocal();
 
-// Get cursor to drive root
-ACursor<AVector<ACell>> cursor = drive.getCursor();
-
-// Create a file
+// Create a file node holding "Hello"
 CVMLong timestamp = CVMLong.create(System.currentTimeMillis());
-AVector<ACell> fileNode = DLFSNode.createEmptyFile(timestamp);
-fileNode = fileNode.assoc(DLFSNode.POS_DATA, Blob.fromHex("48656c6c6f")); // "Hello"
+AVector<ACell> fileNode = DLFSNode.createEmptyFile(timestamp)
+    .assoc(DLFSNode.POS_DATA, Blob.fromHex("48656c6c6f"));
 
-// Update drive state atomically
-cursor.updateAndGet(root ->
-    DLFSNode.updateNode(root, DLPath.create("hello.txt"), fileNode, timestamp)
+// Update the drive state atomically through its root cursor
+DLPath path = DLFS.checkPath(drive.getPath("/hello.txt"));
+drive.getCursor().updateAndGet(root ->
+    DLFSNode.updateNode(root, path, fileNode, timestamp)
 );
 ```
 
 ### Example: Replicated Drive via Lattice Node
 
 ```java
-// Create lattice node for DLFS replication
-ALattice<ACell> rootLattice = Lattice.ROOT;
-NodeConfig config = NodeConfig.port(0);
-NodeServer<ACell> node = new NodeServer<>(rootLattice, store, config);
-LatticePropagator group = new LatticePropagator(
-    store, rootLattice, value -> value, config);
-node.addPropagator(group);
-node.setInboundPropagatorSelector(connection -> group);
+// Open a host over the store and register the DLFS application
+AKeyPair keyPair = AKeyPair.generate();
+AStore store = EtchStore.createTemp();
+LatticeHost<Index<Keyword, ACell>> host = LatticeHost.open(store);
+DLFSApplication files = host.addApplication(new DLFSApplication(host, keyPair::signData));
+
+// Network the host with one propagation group serving every inbound connection
+LatticeNode<Index<Keyword, ACell>> node = new LatticeNode<>(host, NodeConfig.port(0))
+    .setIdentity(DID.forKey(keyPair.getAccountKey()), keyPair);
+LatticePropagator group = node.createPropagator();
+node.serveAllInbound(group);
 node.launch();
 
-// Access DLFS via cursor path
-ACursor<ACell> cursor = node.getCursor();
-Address owner = Address.create(42);
-ACell driveState = cursor.get(Keywords.FS, owner, Strings.create("main"));
+// Keep a peer connected; its name is resolved again whenever its route is lost
+node.keepPeer(group, PeerResolver.parse("tcp://peer.example:18888"), null);
 
-// Update drive and trigger automatic replication
-cursor.set(newDriveState, Keywords.FS, owner, Strings.create("main"));
-cursor.sync();
+// Write a file, then sync the application and host to publish it to the group
+DLFSDrive drive = files.drives(keyPair.getAccountKey()).getOrCreateDrive("main");
+Files.writeString(drive.fileSystem().getPath("/hello.txt"), "Hello");
+files.sync();
+host.sync();
 
-// Connect to peer for replication
-Convex peer = Convex.connect(peerAddress);
-group.addPeer(expectedPeerKey, peer);
-
-// Changes automatically propagate via LatticePropagator
+// Shut down: stop ingress and sync, then close the host, node and store
+try (store; node; host) {
+    node.stopIngress();
+    files.sync();
+}
 ```
 
 ### Example: Java NIO Integration
 
 ```java
-// Mount DLFS as Java NIO FileSystem
-URI uri = URI.create("dlfs:local:myuser/drive1");
-FileSystem fs = FileSystems.newFileSystem(uri, env);
+// A DLFS drive is a Java NIO FileSystem
+FileSystem fs = DLFS.createLocal();
 
 // Use standard Java file operations
 Path file = fs.getPath("/documents/report.txt");
-Files.write(file, "Hello DLFS".getBytes());
-byte[] content = Files.readAllBytes(file);
+Files.createDirectories(file.getParent());
+Files.writeString(file, "Hello DLFS");
+String content = Files.readString(file);
 
-// Changes reflect in underlying DLFS drive
+// Each write is a change to the drive's lattice value
 ```
 
 ### Implementation Notes
@@ -502,7 +504,8 @@ byte[] content = Files.readAllBytes(file);
 - `DLFSNode.merge()` provides the rsync-like recursive merge algorithm
 - `DLFSLocal` wraps a cursor and store for local drive operations
 - `DLFileSystem` provides Java NIO FileSystem SPI integration
-- Replication uses `NodeServer` from convex-peer module
+- `DLFSApplication` in the convex-dlfs module hosts owners' drives on a
+  `LatticeHost`, and `LatticeNode` from the convex-peer module replicates them
 
 ## CLI Support
 
