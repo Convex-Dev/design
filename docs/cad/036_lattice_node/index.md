@@ -44,7 +44,7 @@ A Lattice Node consists of the following logical components:
 │  Host + Applications + Authoritative Store Root             │
 │  Merge + Logical Publication + Durability                   │
 ├──────────────────────────────────────────────────────────────┤
-│  Shared listener: socket acceptance and group assignment    │
+│  Listeners: socket acceptance and group assignment          │
 ├───────────────────────┬──────────────────────────────────────┤
 │ Propagation Group A   │ Propagation Group B (optional)       │
 │ routes + trust        │ routes + trust                       │
@@ -107,14 +107,17 @@ Consecutive monotonic updates MAY coalesce.
 
 #### Propagation Policy Groups
 
-The calling application, not the generic node host, configures propagation
-groups. A node MUST NOT create or infer a default group. A node with no groups is
-a valid local store-backed lattice host.
+A propagation policy group is one network policy for a node's state: its own
+peers, transport identity, trust state, ingress policy, published view and serving
+store. A node SHOULD organise its replication into such groups, so that views for
+different audiences, such as a public view and a trusted replication view, keep
+separate peers, trust and limits.
 
-Each group has its own peers, transport identity, trust state, ingress policy,
-published view and serving store. Attaching a group to a node gives it only the
-merge destination; it MUST NOT inherit the node's signing key, filters or peer
-policy.
+The service running the node configures its groups; the generic node host SHOULD
+NOT create or infer a default group. A node with no groups is a valid local
+store-backed lattice host. Attaching a group to a node gives it only the merge
+destination: the group SHOULD take its signing key, filters and peer policy from
+its own configuration, not inherit them from the node.
 
 An inbound socket MUST be assigned to at most one group. Assignment selects a
 serving capability but does not authenticate the remote. Only a live possession
@@ -359,24 +362,15 @@ Receivers detecting divergence (merge triggers missing data) will automatically 
 
 ### Peer Management
 
-Propagation groups maintain connections to peer nodes for synchronisation.
-
-#### Connection Operations
-
-Groups MUST support:
-- `addPeer(connection)`: Add a peer connection
-- `removePeer(connection)`: Remove a peer connection
-- `getPeers()`: List current peer connections
-
-Groups SHOULD maintain persistent connections for efficient messaging.
-
+Each propagation group SHOULD maintain its own peer connections for
+synchronisation, and SHOULD keep them persistent for efficient messaging.
 Applications MAY translate discovery policy into bounded desired-peer intent for
 one or more groups.
 
 #### Synchronisation Operations
 
 - **Manual sync**: Request root value from peer via LATTICE_QUERY, merge response
-- **Automatic sync**: Propagator broadcasts to all connected peers on changes
+- **Automatic sync**: A group broadcasts to its connected peers on changes
 
 ### Path-Based Operations
 
@@ -498,7 +492,7 @@ Lattice Nodes require the following configuration:
 | Port | No | Network port (default: implementation-defined) |
 
 Optional configuration:
-- Zero or more application-configured propagation groups
+- Zero or more propagation groups, configured by the service running the node
 - Per-group serving store and filtered view
 - Per-group initial peer or discovery policy
 - Propagation timing, queue, acquisition and message limits
@@ -515,11 +509,16 @@ A reference implementation is provided in the Convex `convex-peer` module (Java)
 |-----------------------|------------|---------|
 | Application host | `LatticeHost<V>` | `convex.lattice` |
 | Lattice Node | `NodeServer<V>` | `convex.node` |
+| Lattice Node with listeners and groups | `LatticeNode<V>` | `convex.node` |
+| Listener | `LatticeListener` | `convex.node` |
 | Propagation Policy Group | `LatticePropagator` | `convex.node` |
 | Outbound Route Manager | `LatticeConnectionManager` | `convex.node` |
 
 A `LatticeHost` is assembled with its applications and then served by
-`NodeServer`; each propagation group is configured with its own serving store.
+`NodeServer`. `LatticeNode` is the standard assembly of a `NodeServer` with its
+listeners and propagation groups, each a `LatticePropagator` with its own serving
+store. How a service assembles these parts is described in
+`convex-core/docs/LATTICE_APPLICATIONS.md` in the Convex repository.
 
 ### Implementation Notes
 
