@@ -70,16 +70,19 @@ Path cursors MUST:
 
 Path construction MUST NOT read or create state. Required reads (`get`, including
 nested reads) use these semantics:
-- Maps and Indexes: a present key returns its associated value; an absent key MUST raise a missing-value error. A key of a type the container does not support MUST raise an invalid-traversal error.
-- Vectors and Lists: an integer index returns the element at that position; an invalid key or out-of-range index MUST raise an error.
+- Maps and Indexes: a present key returns its associated value; an absent or unsupported key addresses no value.
+- Vectors and Lists: an integer index within bounds returns the element at that position; any other key addresses no value.
 - Sets: a present member returns the inclusion value; an absent member MUST raise a missing-value error.
 - A root holding nil and a collection entry storing nil are present values. Reading either MUST return nil.
-- A path below nil or a missing entry is absent. Traversal through another scalar MUST raise an invalid-traversal error.
+- A path below nil, another scalar or a missing entry is absent.
 
 Cursors MUST offer an explicit optional read (`getOrDefault`) and a presence
 check (`exists`). An optional read returns the supplied fallback only for absence;
-stored nil MUST remain nil. Invalid traversal MUST raise an error even for optional
-reads and presence checks. Each read MUST determine presence and value from one
+stored nil MUST remain nil. Every unresolvable path MUST be treated as absent,
+including incompatible containers or keys and out-of-range positions. Required
+reads MUST raise a missing-value error; optional reads MUST return their fallback,
+and presence checks MUST return false. This read behaviour MUST NOT implicitly
+replace incompatible containers on writes. Each read MUST determine presence and value from one
 snapshot. Separate calls need not observe the same snapshot.
 
 Except for an explicitly supplied default view, transforms MUST preserve source
