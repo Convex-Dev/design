@@ -301,7 +301,7 @@ Lists use LWW merge on the entire list. They are not CRDT-friendly for concurren
 
 A reference implementation is provided in the Convex `convex-core` and `convex-peer` modules (Java).
 
-KV entries use the `AVector<ACell>` type for positional vectors, `CVMLong` for integer fields, and `Index<AString, ...>` for sorted string-keyed maps. Owner keys are represented as `AccountKey`, `Address`, or `AString` instances in the `ACell` hierarchy. After deserialisation, owner keys may appear as raw `ABlob` instances; the implementation resolves these to `AccountKey` via `OwnerLattice.resolveKey()`.
+KV entries use the `AVector<ACell>` type for positional vectors, `CVMLong` for integer fields, and `Index<AString, ...>` for sorted string-keyed maps. Owner keys are represented as `AccountKey`, `Address`, or `AString` instances in the `ACell` hierarchy. After deserialisation, owner keys may appear as raw `ABlob` instances. These equal the `AccountKey` with the same bytes, and `AccountKey.create` converts one where the Java type matters.
 
 ### Classes
 

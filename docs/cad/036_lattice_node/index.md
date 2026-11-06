@@ -398,19 +398,17 @@ owner and signing checks as whole-value delivery ([CAD045](/docs/cad/lattice_app
 
 #### JSON Key Compatibility
 
-Lattice paths internally use CVM-native key types (Keywords, AccountKeys, etc.), but JSON-based APIs address paths using JSON-native types (strings, integers). Each lattice level provides a `resolveKey` function that translates an external key to the canonical CVM key for that level:
+Lattice paths internally use CVM-native key types (Keywords, AccountKeys, etc.), but JSON-based APIs address paths with strings. The application component that owns each level translates them: it defines the names of its level and hands the remaining segments to the component responsible for them ([CAD045](/docs/cad/lattice_apps)). Resolving a path MUST NOT create or change stored state. A path MUST NOT write inside a signed envelope; a signed value is supplied as a complete envelope at its slot.
 
-| Lattice Level | JSON Key | Canonical CVM Key |
-|---------------|----------|-------------------|
-| Keyed Lattice (root) | `"kv"` | Keyword `:kv` |
-| Owner Lattice | `"0x49b44c..."` | Blob (parsed hex) |
-| Signed Lattice | No interior path | Supply a complete envelope at its slot |
-| Vector-valued (e.g. DLFS) | `"0"` | Integer `0` (parsed numeric string for vector position) |
-| Map Lattice / Index Lattice | `"mykey"` | String (identity) |
+A component that addresses a value location as its JSON rendering shows it ([CAD044](/docs/cad/json)) MUST interpret each segment against the value it reaches:
 
-The reverse mapping (`toJSONKey`) converts canonical keys back to JSON representations: Keywords become their name strings, blobs become hex strings, and other types pass through unchanged.
+| Container | Segment |
+|---|---|
+| Vector or list | A position: a non-negative decimal integer with no sign, whitespace or leading zero |
+| Map or Index | The first existing key, including one holding nil, from: the string itself; the keyword, then the symbol, with that name; then the blob (hex, with or without `0x`), address (`#13` or `13`) and integer the segment parses as. Without such a key, the string itself, so a write creates a string field |
+| Set or other value | No addressable children |
 
-JSON-based callers MUST resolve each path element through `resolveKey` before using standard lattice operations. CVM-native code that already uses canonical key types does not need resolution.
+CVM-native code that already uses canonical key types does not need resolution.
 
 ### Thread Safety
 

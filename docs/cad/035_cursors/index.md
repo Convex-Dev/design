@@ -259,11 +259,11 @@ envelope boundary, and incoming timestamps are preserved rather than re-stamped.
 
 ## Lattice Integration
 
-Components may use abstract lattice definitions from CAD024 for merge, validation,
-key resolution and correctly typed empty values. A cursor operates on the
-functions the component supplies; it does not need a lattice object or a
-`LatticeContext` field. External keys may be canonicalised through lattice
-`resolveKey` operations before constructing a view.
+Components may use abstract lattice definitions from CAD024 for merge, validation
+and correctly typed empty values. A cursor operates on the functions the component
+supplies; it does not need a lattice object or a `LatticeContext` field. The
+component that owns a level translates external keys before constructing a view
+([CAD036](/docs/cad/lattice_node#json-key-compatibility)).
 
 ### Lattice Context
 
