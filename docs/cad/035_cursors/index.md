@@ -68,10 +68,25 @@ Path cursors MUST:
 - Delegate all operations atomically to the parent cursor
 - Use standard CVM collection access semantics for navigation
 
-Path navigation uses these semantics:
-- Maps and Indexes: key lookup returns associated value
-- Vectors and Lists: integer index returns element at position
-- Other types: return nil for any path
+Path construction MUST NOT read or create state. Required reads (`get`, including
+nested reads) use these semantics:
+- Maps and Indexes: a present key returns its associated value; an absent key MUST raise a missing-value error. A key of a type the container does not support MUST raise an invalid-traversal error.
+- Vectors and Lists: an integer index returns the element at that position; an invalid key or out-of-range index MUST raise an error.
+- Sets: a present member returns the inclusion value; an absent member MUST raise a missing-value error.
+- A root holding nil and a collection entry storing nil are present values. Reading either MUST return nil.
+- A path below nil or a missing entry is absent. Traversal through another scalar MUST raise an invalid-traversal error.
+
+Cursors MUST offer an explicit optional read (`getOrDefault`) and a presence
+check (`exists`). An optional read returns the supplied fallback only for absence;
+stored nil MUST remain nil. Invalid traversal MUST raise an error even for optional
+reads and presence checks. Each read MUST determine presence and value from one
+snapshot. Separate calls need not observe the same snapshot.
+
+Except for an explicitly supplied default view, transforms MUST preserve source
+absence without invoking their read function.
+For present source storage, a supplied projection defines its own viewed value,
+including nil; absence MUST NOT be inferred from a nil projection result.
+Caches MUST retain presence together with the value.
 
 Path updates use associative (`assoc` / `assocIn`) semantics:
 - For maps: `assoc-in` style nested update
@@ -147,7 +162,15 @@ All atomic operations MUST behave as if executed instantaneously with respect to
 
 **Compare-and-Set:** Returns true and updates if and only if the current value equals the expected value (using CVM value equality as defined in CAD002).
 
-**Update operations:** The update function receives the current value and returns the new value. The function MAY be called multiple times if concurrent updates occur (implementations using CAS loops).
+**Update operations:** The update function receives the current value and returns
+the new value. The function MAY be called multiple times if concurrent updates
+occur (implementations using CAS loops). A missing final entry is supplied as nil
+so an update can create it in
+an existing container. An unchanged write MUST preserve absence. This creation
+behaviour is independent of required reads; updates MUST NOT create missing
+intermediate containers implicitly. Forks and transactions MAY start from an absent
+location as nil without creating destination state. Ordinary cursor sync is a
+read-only lifecycle operation and returns nil for absence.
 
 ### Path Navigation
 
@@ -217,8 +240,9 @@ zero value for them.
 
 A component may explicitly opt into `cursor.withDefault(value)`. This returns a
 `DefaultCursor` whose reads and atomic update functions see the supplied value
-in place of nil. Reading or writing back that default MUST leave absent storage
-absent. A changed value is stored normally; writing nil clears storage and restores
+in place of absent storage or nil. Unlike an optional read, this explicitly
+substitutes for stored nil too. Reading or writing back that default MUST leave
+absent storage absent. A changed value is stored normally; writing nil clears storage and restores
 the default view. The caller chooses the default's type. For example, a record can
 supply an empty map before exposing ordinary paths to its fields, while a set
 component handles its own absent field as an empty set. No lattice policy or
