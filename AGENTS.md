@@ -46,7 +46,7 @@ Docs pages write the Convex release version (`convex-java` coordinates, `convex.
 links) as `@CONVEX_RELEASE_VERSION@`. The build fills in `CONVEX_RELEASE_VERSION` from
 `src/data/release.mjs`, in the site and in `llms-full.txt`. When Convex publishes a release, set it
 there (plain `x.y.z`, no `v` prefix), check the pages that use it still match the release, and run
-`pnpm build`. Blog posts and statements about a particular version ("0.8.18 or later") keep the
+`pnpm build`; restart a running `pnpm start`, which reads it only at startup. Blog posts and statements about a particular version ("0.8.18 or later") keep the
 literal number.
 
 ## Build

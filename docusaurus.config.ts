@@ -3,7 +3,7 @@ import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
-import {remarkRelease} from './src/data/release.mjs';
+import {releaseCachePlugin, remarkRelease} from './src/data/release.mjs';
 
 const config: Config = {
   title: 'Convex Docs',
@@ -112,6 +112,7 @@ onBrokenMarkdownLinks: 'warn'
         ],
       },
     ],
+    releaseCachePlugin,
   ],
 
   themes: [

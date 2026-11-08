@@ -2,6 +2,8 @@
 // Docs pages write @CONVEX_RELEASE_VERSION@ in its place; see "Release version" in AGENTS.md.
 export const CONVEX_RELEASE_VERSION = '0.8.18';
 
+import { fileURLToPath } from 'node:url';
+
 const PLACEHOLDER = /@CONVEX_RELEASE_VERSION@/g;
 
 /** Replaces the placeholder in a docs page's source text. */
@@ -26,4 +28,18 @@ function substitute(node) {
 /** Remark plugin that substitutes the placeholder throughout a page. */
 export function remarkRelease() {
   return substitute;
+}
+
+/**
+ * Docusaurus plugin that recompiles the pages when this file changes. Webpack's
+ * build cache tracks the config file but not the files it imports, so without
+ * it a bump would leave cached pages showing the old version.
+ */
+export function releaseCachePlugin() {
+  return {
+    name: 'convex-release-version',
+    configureWebpack: () => ({
+      cache: { buildDependencies: { release: [fileURLToPath(import.meta.url)] } },
+    }),
+  };
 }
