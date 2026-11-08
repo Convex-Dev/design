@@ -183,7 +183,7 @@ Run a local peer with a full GUI for interactive development.
 **Download**:
 ```bash
 # Linux/Mac
-wget https://github.com/Convex-Dev/convex/releases/download/0.8.18/convex.jar
+wget https://github.com/Convex-Dev/convex/releases/download/@CONVEX_RELEASE_VERSION@/convex.jar
 
 # Or build from source
 git clone https://github.com/Convex-Dev/convex.git
@@ -360,7 +360,7 @@ jobs:
 
       - name: Start Local Peer
         run: |
-          wget https://github.com/Convex-Dev/convex/releases/download/0.8.18/convex.jar
+          wget https://github.com/Convex-Dev/convex/releases/download/@CONVEX_RELEASE_VERSION@/convex.jar
           java -jar convex.jar local start --api-port 8080 &
           sleep 10
 

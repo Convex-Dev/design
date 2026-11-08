@@ -3,6 +3,7 @@
 // Run automatically as part of `pnpm build`.
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { withRelease } from '../src/data/release.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1');
 const DOCS = join(ROOT, 'docs');
@@ -52,7 +53,7 @@ out += `> Index and quick links: ${SITE}/llms.txt · Sitemap: ${SITE}/sitemap.xm
 for (const file of ordered) {
   const rel = relative(DOCS, file);
   out += `\n\n---\n\n<!-- source: ${rel.split(sep).join('/')} | url: ${routeFor(rel)} -->\n\n`;
-  out += stripFrontmatter(readFileSync(file, 'utf8')).trim();
+  out += withRelease(stripFrontmatter(readFileSync(file, 'utf8'))).trim();
 }
 
 writeFileSync(OUT, out + '\n');

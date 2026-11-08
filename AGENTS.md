@@ -37,8 +37,17 @@ right for pages with a custom `slug:` and from category `index.md` pages. Absolu
   endpoint for it.
 - Testnet: `mikera1337-convex-testnet.hf.space`, moving to `testnet.convex.live`. Don't change doc
   URLs until HTTPS is live there.
-- The testnet URL, peer host, SDK versions and Discord invite are written out literally across many
-  pages, mostly inside code blocks; change them with a repo-wide search.
+- The testnet URL, peer host, versions of SDKs other than Java and Discord invite are written out
+  literally across many pages, mostly inside code blocks; change them with a repo-wide search.
+
+## Release version
+
+Docs pages write the Convex release version (`convex-java` coordinates, `convex.jar` download
+links) as `@CONVEX_RELEASE_VERSION@`. The build fills in `CONVEX_RELEASE_VERSION` from
+`src/data/release.mjs`, in the site and in `llms-full.txt`. When Convex publishes a release, set it
+there (plain `x.y.z`, no `v` prefix), check the pages that use it still match the release, and run
+`pnpm build`. Blog posts and statements about a particular version ("0.8.18 or later") keep the
+literal number.
 
 ## Build
 
