@@ -168,8 +168,9 @@ where needed, stored-value conversion functions. Signing failure and storage or
 validation errors may prevent publication; sync is not guaranteed to succeed for
 arbitrary inputs or unavailable capabilities.
 
-Forks and transactions MAY start from an absent location as nil without creating
-destination state.
+A fork MAY start from an absent location as nil without creating destination
+state. A transaction starts with a required read of its location, so a location
+that does not exist is an error before any of its operations run.
 
 ### Transformed views
 
