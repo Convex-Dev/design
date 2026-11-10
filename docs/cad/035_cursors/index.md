@@ -88,18 +88,17 @@ its atomicity from the atomic operations of the cursor it is derived from.
 
 **Compare-and-Set:** Returns true and updates if and only if the current value equals the expected value (using CVM value equality as defined in CAD002).
 
-**Refused writes:** A cursor that cannot be written MUST raise an error for every
-atomic write operation, whether or not it would change the value. The error is
-decided on the value the write would land on and MUST leave it unchanged.
+**Refused writes:** A cursor that is read-only, or whose location does not exist,
+MUST raise an error for every atomic write operation, whether or not it would
+change the value, and MUST leave the value unchanged. An entry is created by
+writing the container that holds it. Custom component or cursor implementations
+MAY create locations lazily.
 
 **Update operations:** The update function receives the current value and returns
 the new value. The function MAY be called multiple times if concurrent updates
 occur (implementations using CAS loops). Plain update functions receive the
 actual stored value, including nil; no ambient lattice substitutes a zero value
-for them. A missing final entry is supplied as nil so an update can create it in
-an existing container. An unchanged write MUST preserve absence. This creation
-behaviour is independent of required reads; updates MUST NOT create missing
-intermediate containers implicitly.
+for them.
 
 ### Paths
 
@@ -128,7 +127,7 @@ Path updates use associative (`assoc` / `assocIn`) semantics:
 
 - For maps: `assoc-in` style nested update
 - For vectors: index-based update
-- A missing intermediate is an error for a plain path write, whether or not the write would change the value. A component may supply a projection that constructs the correct container atomically on a changed write; construction and reads MUST NOT create state. A path MUST NOT write through a signed envelope as if it were an ordinary record.
+- A path write to a location that does not exist is an error. A path MUST NOT write through a signed envelope as if it were an ordinary record.
 
 ### Value conversion
 
