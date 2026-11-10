@@ -233,12 +233,6 @@ supplies. The component that owns a level translates external keys before
 constructing a view
 ([CAD036](/docs/cad/lattice_node#json-key-compatibility)).
 
-Policy such as signing capabilities and a write clock belongs to components. A
-component passes policy to newly constructed children or captures it in a write
-function. Existing shared children retain their policy. Dynamic capabilities MUST
-be thread-safe when shared. Owner verification is bound to the ownership boundary
-as specified by CAD038 and CAD045.
-
 ## Reference implementation
 
 The reference implementation is in the Convex `convex-core` module (Java), package

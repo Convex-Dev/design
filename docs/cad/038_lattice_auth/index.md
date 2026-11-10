@@ -299,7 +299,6 @@ The reference implementation is in the Convex `convex-core` module (Java).
 | Concept | Class | Package |
 |---------|-------|---------|
 | Owner partitions | `AOwnedMap` | `convex.lattice` |
-| Owner verification default | `LatticeContext.verifyOwner` | `convex.lattice` |
 | Owner and signed value lattices | `AOwnerLattice`, `SignedLattice` | `convex.lattice.generic` |
 | UCAN tokens and validation | `UCAN`, `UCANValidator`, `Capability` | `convex.auth.ucan` |
 
