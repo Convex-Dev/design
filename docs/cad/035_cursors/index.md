@@ -13,7 +13,7 @@ components. [CAD024](/docs/cad/data_lattice) defines abstract merge semantics;
 [CAD038](/docs/cad/lattice_auth) defines authorisation; and
 [CAD045](/docs/cad/lattice_apps) defines the components that bind those rules to
 storage, domain operations and publication. A cursor does not choose application
-policy, discover an owner resolver or own persistence.
+policy or own persistence.
 
 The [cursor contract](#cursor-contract) is the behaviour every cursor MUST
 provide; its atomic write operations apply to writable cursors.
@@ -142,11 +142,10 @@ For complex types (maps, vectors, etc.), implementations SHOULD preserve CVM val
 
 ### Working copies
 
-A forkable cursor can create independent working storage, a **fork**. Each
-`sync(merge)` supplies the reconciliation function for that publication. Only the
-fork retains its destination and reconciliation baseline; it MUST NOT retain the
-supplied merge function between sync operations. A detached snapshot can instead
-use independent root storage.
+A forkable cursor can create independent working storage, a **fork**. The
+reconciliation function is supplied with each `sync(merge)`, and a fork judges
+changes against the value it and its destination last agreed on. A detached
+snapshot can instead use independent root storage.
 
 On sync, an unchanged working value adopts the destination; an unchanged
 destination accepts the working value. If both changed, the fork applies its
@@ -229,17 +228,16 @@ retain presence together with the value.
 ## Components and lattices
 
 Components may use abstract lattice definitions from CAD024 for merge, validation
-and correctly typed empty values. A cursor operates on the functions the component
-supplies; it does not need a lattice object or a context field. The component that
-owns a level translates external keys before constructing a view
+and correctly typed empty values. A cursor applies the functions the component
+supplies. The component that owns a level translates external keys before
+constructing a view
 ([CAD036](/docs/cad/lattice_node#json-key-compatibility)).
 
 Policy such as signing capabilities and a write clock belongs to components. A
 component passes policy to newly constructed children or captures it in a write
 function. Existing shared children retain their policy. Dynamic capabilities MUST
 be thread-safe when shared. Owner verification is bound to the ownership boundary
-as specified by CAD038 and CAD045; context inheritance through cursor parent links
-is not required.
+as specified by CAD038 and CAD045.
 
 ## Reference implementation
 
