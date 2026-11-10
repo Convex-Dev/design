@@ -88,6 +88,10 @@ its atomicity from the atomic operations of the cursor it is derived from.
 
 **Compare-and-Set:** Returns true and updates if and only if the current value equals the expected value (using CVM value equality as defined in CAD002).
 
+**Refused writes:** A cursor that cannot be written MUST raise an error for every
+atomic write operation, whether or not it would change the value. The error is
+decided on the value the write would land on and MUST leave it unchanged.
+
 **Update operations:** The update function receives the current value and returns
 the new value. The function MAY be called multiple times if concurrent updates
 occur (implementations using CAS loops). Plain update functions receive the
@@ -124,7 +128,7 @@ Path updates use associative (`assoc` / `assocIn`) semantics:
 
 - For maps: `assoc-in` style nested update
 - For vectors: index-based update
-- A missing intermediate is an error for a plain path write. A component may supply a projection that constructs the correct container atomically on a changed write; construction and reads MUST NOT create state. A path MUST NOT write through a signed envelope as if it were an ordinary record.
+- A missing intermediate is an error for a plain path write, whether or not the write would change the value. A component may supply a projection that constructs the correct container atomically on a changed write; construction and reads MUST NOT create state. A path MUST NOT write through a signed envelope as if it were an ordinary record.
 
 ### Value conversion
 
