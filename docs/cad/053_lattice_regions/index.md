@@ -37,7 +37,7 @@ Regions are allocated by the Convex Foundation, by a change to this CAD. A regio
 
 ### Hosting
 
-A node MAY host any subset of allocated regions. Its root composes those regions' semantics. Incoming regions outside its interests are ignored, and publication preserves unrelated state already held.
+A node MAY host any subset of allocated regions. Its root composes those regions' semantics. Which regions it retains, propagates or relays is its own choice, as [CAD045](/docs/cad/lattice_apps) specifies.
 
 ### Status
 

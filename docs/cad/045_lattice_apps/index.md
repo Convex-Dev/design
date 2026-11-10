@@ -96,14 +96,27 @@ chooses. These rules hold for every component:
 Reconciling a working copy with its destination uses the merge for that path, as
 specified by CAD035.
 
+### Interest
+
+A node chooses the regions it is interested in: those its applications serve.
+It merges, retains and propagates those regions, and need not hold or propagate
+any other. A node MAY also relay regions that none of its applications serve, as
+a service it chooses to offer. A relay has no merge rule for data it does not
+understand, so it decides how to combine versions, for example by keeping what it
+already holds.
+
+Dropping a region is the node's decision, never an effect of publication, which
+preserves every other path (rule 3 above). One application therefore cannot
+remove another's regions from a node that hosts both.
+
 ### Delivery
 
 A value received from another node is delivered to the component for its path.
 
 - Delivering a whole value and delivering the same data at a path within it MUST
   give the same result, under the same merge and authorisation rules.
-- A component MUST ignore incoming regions it does not serve, and MUST NOT remove
-  such regions that it already holds.
+- A component ignores incoming data for regions it does not serve, unless the
+  node relays them.
 - Delivery does not publish local edits. Receiving merges tolerate duplicate
   delivery, as merge is idempotent.
 
