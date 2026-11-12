@@ -44,7 +44,7 @@ A Lattice Node consists of the following logical components:
 │  Host + Applications + Authoritative Store Root             │
 │  Merge + Logical Publication + Durability                   │
 ├──────────────────────────────────────────────────────────────┤
-│  Listeners: socket acceptance and group assignment          │
+│  Listeners: socket acceptance and application routing       │
 ├───────────────────────┬──────────────────────────────────────┤
 │ Propagation Group A   │ Propagation Group B (optional)       │
 │ routes + trust        │ routes + trust                       │
@@ -126,6 +126,27 @@ An inbound socket MUST be assigned to at most one group. Assignment selects a
 serving capability but does not authenticate the remote. Only a live possession
 proof for an application-admitted key may upgrade the socket into an
 authenticated outbound route.
+
+#### Incoming Message Routing
+
+A service MAY reject an incoming connection, handle application messages directly,
+or delegate lattice traffic to a selected propagation group. Accepting a socket
+does not require assigning it to a group. Application message formats use the
+transport and encoding rules in [CAD015](../015_peercomms/index.md).
+
+Routing MUST preserve the message's physical source connection. Selecting a
+handler or group does not authenticate that connection. A response matching an
+outstanding request on that connection belongs to that request; it MUST NOT be
+dispatched as an unsolicited application request.
+
+A service MAY reject a message before delegating it to a group, without triggering
+that group's acquisition or merge. Transport framing and resource limits still
+apply to custom handlers. Delegation to a group retains the serving boundary and
+merge authorisation requirements above; custom routing MUST NOT bypass them.
+
+Acceptance into a handler or queue does not by itself acknowledge a completed
+merge or durable storage. Such acknowledgements MUST describe the completed
+operation and satisfy the publication and durability requirements above.
 
 ### Network Protocol
 
