@@ -322,9 +322,26 @@ A cached plan is valid only for the **binding** it was planned against: the sche
 
 An implementation MUST record, for each table a plan reads or writes, the binding of the table description the plan was validated against. Before a cached plan reads or writes a table's rows, it MUST check that the table still has the recorded binding. If the table has been dropped, or its schema or version differs, execution MUST fail rather than read or write its rows.
 
+### Read-only access
+
+A service MAY provide a live read-only binding to a database. Reads outside an
+explicit transaction observe the live database; a read-only transaction reads a
+snapshot. Finishing that transaction MUST NOT publish its snapshot. A restriction
+imposed by the service MUST NOT be removable by the recipient's connection settings.
+
+A read-only SQL connection MUST reject data and schema mutations with SQLSTATE
+`25006` before their effects occur, including mutations during preparation and
+execution of cached statements or batches. A statement that would change no rows
+is still a write. Refusal MUST leave the database unchanged.
+
+Read-only access is local to the binding. Other authorised bindings and replication
+MAY continue changing the database. A read-only connection with no earlier write attempts MUST NOT
+request a durability checkpoint when its transaction ends or it closes. Becoming
+read-only does not cancel an existing durability obligation from earlier writes.
+
 ### Transactions
 
-A transaction works on a fork of the whole database, its unit of merging, and so reads a snapshot of it. On commit, the fork's state is merged with the database's current state using the database's merge policy, so the policy decides how the transaction's writes combine with concurrent ones. A rollback discards the fork.
+A transaction works on a fork of the whole database, its unit of merging, and so reads a snapshot of it. On a writable commit, the fork's state is merged with the database's current state using the database's merge policy, so the policy decides how the transaction's writes combine with concurrent ones. A rollback discards the fork.
 
 An implementation MUST publish only the `:tables` section on commit and keep the database's other sections as they are. The transaction's state is the established side of that merge, so merging the whole database would undo concurrent changes to sections the transaction never touched.
 
