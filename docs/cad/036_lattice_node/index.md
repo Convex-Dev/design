@@ -410,7 +410,8 @@ Path operations MUST:
 - Represent every protocol path as a vector; nil, omitted and scalar paths are invalid
 - Use the addressed component's merge policy, consistent with the served region semantics
 - Apply each update atomically at its declared boundary; a component may stage changes before publishing them to the host
-- Support arbitrary nesting depth
+
+A node SHOULD accept deeply nested paths. Which paths a node accepts is its operator's choice: a node MAY reject a path longer than a configured limit, returning an error Result for a correlated message.
 
 #### Sub-Lattice Resolution
 
