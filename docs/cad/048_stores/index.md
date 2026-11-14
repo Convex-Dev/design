@@ -37,16 +37,17 @@ Each entry carries a status on a monotonic ladder. The levels, in increasing ord
 | Level | Guarantee |
 |-------|-----------|
 | **unknown** | No claim: the value may or may not be present |
-| **stored** | This cell's encoding is present in the store |
-| **persisted** | This cell **and its entire reachable tree** are present in the store |
+| **stored** | This cell's encoding is present in the store and is correct ([CAD003](../003_encoding/index.md#encoding-correctness)) |
+| **persisted** | This cell **and its entire reachable tree** are present in the store and structurally correct ([CAD003](../003_encoding/index.md#structural-correctness)) |
 | **announced** | Additionally, the value has been shared with the network (a peer-level commitment) |
 
-Two rules make status trustworthy:
+Three rules make status trustworthy:
 
 1. **Status is store-relative.** A status is a claim about one specific store. A reference that carries status earned in one store MUST NOT have that status accepted as evidence by another store.
 2. **A store records only what it can prove.** The status recorded by a write is exactly the level the write itself achieved — a write that stored a single cell records *stored*, a write that descended and verified all children records *persisted* — never a level imported from the incoming reference. A store MAY merge monotonically with the entry's own existing flags, since those were earned in this store.
+3. **A received value is announced only after merge.** A node MUST NOT request *announced* for a value it received until the value has been through the node's own merge ([CAD024](../024_data_lattice/index.md); for a peer, the Belief merge of [CAD051](../051_cpos/index.md)). Until then it is at most *persisted*: announcing it would leave its cells out of the novelty of the node's next update.
 
-The *persisted* level is load-bearing: "persisted implies the whole tree is here" is the invariant that lets garbage collection, transfer and verification prune their traversals instead of visiting every cell (see CAD049).
+The *persisted* level is load-bearing: "persisted implies the whole tree is here and structurally correct" is the invariant that lets garbage collection, transfer, verification and validation prune their traversals instead of visiting every cell (see CAD049).
 
 ### Reads
 
@@ -62,7 +63,9 @@ Reads MUST be free of side effects on the store's contents.
 
 ### Writes and novelty
 
-A write requesting *persisted* status MUST ensure all reachable children are persisted before recording the parent's status (post-order descent). Writes SHOULD accept a novelty callback, invoked for each cell that reaches the requested status for the first time — this is what allows a peer to broadcast precisely the novel portion of a Belief, rather than whole trees the network already holds.
+A write MUST NOT record *stored* for an incorrect encoding; a received encoding is checked when it is decoded. A write requesting *persisted* status MUST ensure all reachable children are persisted before recording the parent's status (post-order descent). It MUST NOT record *persisted* for a cell unless the cell is consistent with each direct child: of a type the cell permits in that position, and meeting its consistency requirements, such as child counts ([CAD003](../003_encoding/index.md#structural-correctness)). A child already persisted in this store is not descended into again, but the cell is still checked against it. Each cell is thus checked once per store, when it first becomes persisted there.
+
+Writes SHOULD accept a novelty callback, invoked for each cell that reaches the requested status for the first time — this is what allows a peer to broadcast precisely the novel portion of a Belief, rather than whole trees the network already holds.
 
 ### Caching
 

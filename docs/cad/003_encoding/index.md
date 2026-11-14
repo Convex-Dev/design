@@ -767,7 +767,7 @@ Checking for structural correctness requires traversing external references in o
 - All cells referenced meet any requirements for consistency with the parent cell (e.g. correct counts for child data structures)
 - All cells referenced are themselves structurally correct
 
-Checking for structural correctness is typically an `O(n)` operation in the number of cells checked. For performance reasons, it is usually valuable to cache the results of structural correctness checks so that they do not need to be recomputed - this is especially important for large data structures with structural sharing.
+Checking for structural correctness is typically an `O(n)` operation in the number of cells checked. For performance reasons, it is usually valuable to cache the results of structural correctness checks so that they do not need to be recomputed - this is especially important for large data structures with structural sharing. A lattice store records this result as the *persisted* status ([CAD048](../048_stores/index.md#persistence-status)).
 
 Applications SHOULD NOT trust or re-transmit CAD3 messages unless they have validated for structural correctness. This is for security and robustness reasons: structurally incorrect messages are likely to cause errors or unexpected behaviour which an attacker might exploit.
 
