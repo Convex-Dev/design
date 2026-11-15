@@ -30,7 +30,7 @@ Each level's point MUST be a prefix of the level beneath it, and confirmed point
 
 ### Belief merge
 
-On receiving Beliefs, a peer MUST merge the contained Orders with its own, weighted by effective stake, and adopt the stake-weighted winning ordering, recomputing its consensus points per the level rules above. Orders timestamped beyond the peer's own clock MUST be ignored (an attacker must not be able to make its Belief artificially "newest" to win timestamp-based tie-breaks).
+On receiving Beliefs, a peer MUST merge the contained Orders with its own, weighted by effective stake, and adopt the stake-weighted winning ordering, recomputing its consensus points per the level rules above. The ordering it adopts MUST be correct: every Block after its consensus point carries a valid signature from the peer it names. A Block whose signature does not verify is invalid, so if the network agrees one anyway, execution fails it. Orders timestamped beyond the peer's own clock MUST be ignored (an attacker must not be able to make its Belief artificially "newest" to win timestamp-based tie-breaks).
 
 Belief merge is **peer-local policy**: it runs on one peer's inputs and clock, and its choices are visible to others only through the signed Orders the peer publishes. Two peers may legitimately differ in policy without forking, because consensus only advances where a stake supermajority's policies overlap.
 
