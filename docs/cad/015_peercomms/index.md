@@ -176,14 +176,16 @@ A receiver MUST NOT answer a challenge whose signature is invalid, or whose
 whose value is a vector signed by its key, in one of two forms:
 
 - **Plain**: `[token, challenger-key, context]`, with `context` only if the
-  challenge had one. A peer's server gives this form to any challenger.
+  challenge had one.
 - **Bound**: `[token, challenger-key, context, dialled-key]`, always four elements,
-  with `context` nil if the challenge had none. A peer's outbound connection to
-  another peer gives this form, where `dialled-key` is the key of the peer it was
-  opened to reach.
+  with `context` nil if the challenge had none.
 
-The challenger accepts an answer only with its own token, and its own key as
-`challenger-key`. A peer verifying a connection opened to it accepts only the
+A peer's server MUST NOT answer in the bound form. A peer's outbound connection to
+another peer SHOULD answer in the bound form, with `dialled-key` the key of the peer
+it was opened to reach.
+
+A challenger MUST accept an answer only with its own token, and its own key as
+`challenger-key`. A peer verifying a connection opened to it MUST accept only the
 bound form, with its own key as `dialled-key`.
 
 ### Trust
@@ -195,9 +197,6 @@ Peers in general SHOULD only trust connections whose proof is bound to them:
 - a connection opened to the peer, whose far end has given the bound answer naming
   this peer as `dialled-key`, signed by a key with at least the minimum effective
   stake.
-
-A server answers any challenger, so a plain answer proves only that its signer
-answered, not that it is at the far end of the connection.
 
 Peers SHOULD reject messages that appear to be malicious, incorrectly formed or too large for reasonable handling.
 
