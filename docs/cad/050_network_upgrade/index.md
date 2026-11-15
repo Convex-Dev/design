@@ -116,7 +116,7 @@ Three failure classes, distinguished for diagnostics only — the boundary behav
 
 - **Missing migration** (deterministic, release too old): the peer knows from the on-chain schedule that an activation has arrived which its release cannot apply. It withdraws, reports "update required", and rejoins automatically once running a release with the migration. It MUST NOT guess or skip.
 - **Failing migration** (deterministic bug): fails identically on every peer of that release; the network stalls at the boundary until a corrected release ships. Deliberate: a stall is recoverable, divergence is not.
-- **Environmental failure** (peer-local, e.g. incomplete local store): only the affected peer withdraws; recovery may be resync-and-retry with no release change. This class MUST remain retryable — treating it as a permanent freeze would let a transient (or induced) local fault become a permanent outage.
+- **Environmental failure** (peer-local, e.g. incomplete local store): a migration upgrades state the peer holds, so a peer missing that state cannot proceed. Only the affected peer withdraws, and it MUST NOT retry by itself. It rejoins once its operator has repaired or resynced it and restarted it, with no release change. This class MUST remain recoverable that way — requiring a new release would let a transient (or induced) local fault become a permanent outage.
 
 **Withdrawal is a full consensus freeze.** A peer votes on block *ordering* independently of applying *state*; a peer that stopped only state application while continuing to merge and publish orderings would keep voting to finalise blocks it cannot validate. Withdrawal therefore MUST stop both state application and belief propagation: the peer ceases to apply blocks, merge beliefs, propose blocks and publish its ordering, freezing at the last pre-boundary state. A withdrawn peer SHOULD stay alive to serve queries against its frozen state and report its condition to the operator.
 
@@ -136,7 +136,7 @@ Peers SHOULD additionally advertise the highest protocol version they support in
 
 - **Withdrawal is not selectively targetable.** Deterministic failures fire identically on every peer of a release, triggered by a finalised, consensus-driven event — an attacker cannot craft input that makes one honest peer withdraw while others continue.
 - **The schedule cannot be forged.** Withdrawal requires a scheduled upgrade, and scheduling requires a governance-signed transaction.
-- **Environmental failures stay retryable** — a security requirement, not ergonomics, per the amplification argument above.
+- **Environmental failures stay recoverable without a release change** — a security requirement, not ergonomics, per the amplification argument above.
 - **Consensus clock manipulation**: block timestamps are proposer-set, so a staked peer proposing a far-future-dated block that reached finality could jump the consensus clock past an activation before peers have updated, forcing mass withdrawal. This is a pre-existing clock-manipulation weakness that upgrades amplify; hardening (bounding acceptance of forward-dated blocks) is specified with the consensus algorithm. Until it lands, governance SHOULD confirm attestation readiness and allow generous lead time before activations. Best-efforts unstaking is tied to the early signal rather than the boundary precisely so that a clock jump does not also trigger mass auto-unstaking.
 
 ### Determinism, replay and sync
@@ -167,7 +167,7 @@ Upgrade authority is control of the genesis governance accounts, enforced native
 In the Convex JVM implementation (tracking issue [convex#413](https://github.com/Convex-Dev/convex/issues/413)):
 
 - The protocol globals are `GLOBAL_PROTOCOL` (index 6) and the upgrade vector (index 7) in `State`, with accessors `State.getProtocolVersion()` etc.; activation is `State.applyUpgrades`, the first step of `State.prepareBlock`.
-- Migrations are the positional list in `cvm/Migrations.java`; scheduling natives live in `lang/Core.java`; failures propagate as a dedicated `UpgradeError` (never an invalid-block result) carrying version and cause, with freeze/retry selection and best-efforts stake withdrawal ([convex#597](https://github.com/Convex-Dev/convex/issues/597), gated on `:auto-manage`) in the peer server.
+- Migrations are the positional list in `cvm/Migrations.java`; scheduling natives live in `lang/Core.java`; failures propagate as a dedicated `UpgradeError` (never an invalid-block result) carrying version and cause, with the freeze reporting its cause and best-efforts stake withdrawal ([convex#597](https://github.com/Convex-Dev/convex/issues/597), gated on `:auto-manage`) in the peer server.
 - Forward-timestamp hardening is tracked in [convex#595](https://github.com/Convex-Dev/convex/issues/595); upgrade rehearsal tooling (`RehearseNetworkUpgrade`, `VerifyNetworkUpgrade`) provides deterministic multi-peer activation drills and read-only live verification.
 - The full design rationale, decision log and testing strategy live in `convex-core/docs/UPGRADE.md` in the [Convex repository](https://github.com/Convex-Dev/convex).
 
