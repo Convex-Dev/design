@@ -63,7 +63,7 @@ A node MAY host any subset of allocated regions. Its root composes those regions
 | `:id` | Identity | Owner Lattice of signed P2P user identity records, separate from node records | `convex-p2p` reference implementation | Allocated; a specification is to be written |
 | `:kad` | Kademlia | Reserved for peer routing: each node's own signed routing view under its node key, shareable with others; format and merge not decided | `convex-p2p` reference implementation | Reserved |
 | `:social` | Social | Owner Lattice of per-user social state: feeds, profiles, follows | `convex-social` reference implementation; used as the running example in [CAD045](/docs/cad/lattice_apps) | Allocated; a specification is to be written |
-| `:app` | Applications | Keyed Lattice of application lattices, keyed by application name | [CAD045](/docs/cad/lattice_apps) | Allocated; not yet in the core root |
+| `:app` | Applications | Keyed Lattice of application lattices, keyed by application name | [CAD045](/docs/cad/lattice_apps) | Standard |
 | `:convex` | Convex networks | Map Lattice from network ID to each network's peer Orders, the content of a Belief | [CAD054](/docs/cad/convex_region) (draft) | Reserved; not yet hosted |
 | `:sql` | SQL | Databases published for many applications to read, such as reference tables: each owner's signed [Convex SQL](/docs/cad/convex_sql) databases | [CAD039](/docs/cad/convex_sql) | Reserved; content not yet defined |
 
@@ -80,7 +80,7 @@ These keys appear at the root of the lattice Covia venues host. They are recorde
 
 | Root | Regions | Class |
 |---|---|---|
-| Core root | `:data`, `:fs`, `:kv`, `:queue`, `:p2p`, `:local` | `Lattice.ROOT` in `convex.lattice` (convex-core) |
+| Core root | `:data`, `:fs`, `:kv`, `:queue`, `:p2p`, `:local`, `:app` | `Lattice.ROOT` in `convex.lattice` (convex-core) |
 | P2P infrastructure | `:p2p`, `:id`, `:kad` | `P2PLattice.ROOT` in `convex.p2p` (convex-p2p) |
 | P2P node default | the P2P infrastructure regions and `:social` | `P2PLattice.NODE_ROOT` in `convex.p2p` |
 | Covia venue | `:grid`, `:dlfs` | `Covia.ROOT` in `covia.lattice` (Covia) |
