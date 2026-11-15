@@ -134,8 +134,11 @@ other application root identifies the value to process. Missing or dropped DATA
 messages are recoverable through DATA_REQUEST or another application pull path.
 
 Peers SHOULD accept unsolicited DATA only from a connection authorised to write
-to the selected store. A sender MUST bound each DATA message to the receiving
-application's message-size limit and the overall 50,000,000-byte Message limit.
+to the selected store. For a consensus peer, an authorised connection is one it
+trusts (see [Trust](#trust)) whose key still has at least the minimum effective
+stake ([CAD051](../051_cpos/index.md)). A sender MUST bound each DATA message to
+the receiving application's message-size limit and the overall 50,000,000-byte
+Message limit.
 
 #### DATA_REQUEST
 
@@ -156,9 +159,45 @@ Peer that send this message MAY suspend processing of a message pending receipt 
 
 Receiving Peers SHOULD respond by sending a `RESULT` message containing the missing data specified. 
 
+#### CHALLENGE
+
+```
+CAD3 Payload:
+[:CH msg-id signed-challenge]
+```
+
+This message asks the receiver to prove that it holds a key. `signed-challenge` is
+a vector `[token, target-key, context]` signed by the challenger: `token` is a
+fresh random hash, `target-key` is the key the challenger expects or nil to accept
+any, and `context` is optional. Consensus peers use the network ID as the context.
+
+A receiver MUST NOT answer a challenge whose signature is invalid, or whose
+`target-key` is neither nil nor its own key. Otherwise it answers with a `RESULT`
+whose value is a vector signed by its key, in one of two forms:
+
+- **Plain**: `[token, challenger-key, context]`, with `context` only if the
+  challenge had one. A peer's server gives this form to any challenger.
+- **Bound**: `[token, challenger-key, context, dialled-key]`, always four elements,
+  with `context` nil if the challenge had none. A peer's outbound connection to
+  another peer gives this form, where `dialled-key` is the key of the peer it was
+  opened to reach.
+
+The challenger accepts an answer only with its own token, and its own key as
+`challenger-key`. A peer verifying a connection opened to it accepts only the
+bound form, with its own key as `dialled-key`.
+
 ### Trust
 
-Peers in general SHOULD only trust outbound connections to other peers where the other peer is able to prove their authenticity by signing a unique challenge with the peer's private key.
+Peers in general SHOULD only trust connections whose proof is bound to them:
+
+- an outbound connection to another peer that has answered a challenge with that
+  peer's key;
+- a connection opened to the peer, whose far end has given the bound answer naming
+  this peer as `dialled-key`, signed by a key with at least the minimum effective
+  stake.
+
+A server answers any challenger, so a plain answer proves only that its signer
+answered, not that it is at the far end of the connection.
 
 Peers SHOULD reject messages that appear to be malicious, incorrectly formed or too large for reasonable handling.
 
