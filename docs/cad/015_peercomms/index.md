@@ -181,7 +181,9 @@ whose value is a vector signed by its key, in one of two forms:
 
 A peer's server MUST NOT answer in the bound form. A peer's outbound connection to
 another peer SHOULD answer in the bound form, with `dialled-key` the key of the peer
-it was opened to reach.
+it was opened to reach: the key chosen before dialling or, if none was chosen, the key
+that peer has proved on the connection. Until it has one of these it answers in the
+plain form.
 
 A challenger MUST accept an answer only with its own token, and its own key as
 `challenger-key`. A peer verifying a connection opened to it MUST accept only the
