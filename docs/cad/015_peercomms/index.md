@@ -135,8 +135,7 @@ messages are recoverable through DATA_REQUEST or another application pull path.
 
 Peers SHOULD accept unsolicited DATA only from a connection authorised to write
 to the selected store. For a consensus peer, an authorised connection is one it
-trusts (see [Trust](#trust)) whose key still has at least the minimum effective
-stake ([CAD051](../051_cpos/index.md)). A sender MUST bound each DATA message to
+trusts (see [Trust](#trust)). A sender MUST bound each DATA message to
 the receiving application's message-size limit and the overall 50,000,000-byte
 Message limit.
 
@@ -196,7 +195,7 @@ Peers in general SHOULD only trust connections whose proof is bound to them:
   peer's key;
 - a connection opened to the peer, whose far end has given the bound answer naming
   this peer as `dialled-key`, signed by a key with at least the minimum effective
-  stake.
+  stake ([CAD051](../051_cpos/index.md)) when the answer is checked.
 
 Peers SHOULD reject messages that appear to be malicious, incorrectly formed or too large for reasonable handling.
 
