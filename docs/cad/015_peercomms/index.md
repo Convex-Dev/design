@@ -160,6 +160,8 @@ Receiving Peers SHOULD respond by sending a `RESULT` message containing the miss
 
 Peers in general SHOULD only trust outbound connections to other peers where the other peer is able to prove their authenticity by signing a unique challenge with the peer's private key.
 
+A peer MAY verify a connection opened to it, treating it as verified only if the answer proves it is a staked peer's own connection to this peer; it MAY keep data from, and prioritise messages on, verified connections, while judging Orders as from any source.
+
 Peers SHOULD reject messages that appear to be malicious, incorrectly formed or too large for reasonable handling.
 
 Peers MAY accept messages from any source, but if they do, they SHOULD prioritise messages from trusted sources.
