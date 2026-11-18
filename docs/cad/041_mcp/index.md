@@ -82,12 +82,18 @@ The `McpServer` base class is designed for extension. Subclasses can override pr
 | `buildInitializeResult(params)` | Customise the `initialize` response (capabilities, server info) |
 | `listTools()` | Return a custom set of available tools |
 | `toolCall(params)` | Dispatch tool calls with custom logic |
+| `listPrompts()` | Return a custom set of available prompts |
+| `promptGet(params)` | Render prompts with custom logic |
 | `handlePost(ctx)` | Override full POST request handling |
-| `createResponse(id, result)` | Customise JSON-RPC response construction |
+| `handleRequest(ctx, request)` | Answer a request that arrived alone, not in a batch, for example as an SSE stream |
+| `handleNotification(ctx, notification)` | Act on a notification, alone or in a batch, such as `notifications/cancelled` |
+| `createResponse(request)` | Customise JSON-RPC response construction |
+| `sendResponse(ctx, response, useSSE)` | Customise how a response is sent |
 
 This enables:
 - **Adapter-based tool discovery** — dynamically register tools from loaded adapters (used by Covia venues)
 - **Custom tool dispatch** — route tool calls to domain-specific handlers
+- **Streaming and cancellation** — stream a long tool call's progress and result over SSE, and stop it on `notifications/cancelled`
 - **Protocol extensions** — add custom JSON-RPC methods beyond the MCP specification
 - **Batch request handling** — the base implementation supports up to 20 requests per batch
 
