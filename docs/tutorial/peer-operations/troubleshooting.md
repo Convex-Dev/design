@@ -334,7 +334,7 @@ journalctl -u convex-peer | grep -i "performance\|latency"
 ### Information to Collect
 
 When seeking help, provide:
-1. Peer version: `java -jar convex.jar version`
+1. Peer version: `java -jar convex.jar --version`
 2. Operating system and version
 3. Hardware specifications
 4. Configuration file (redact sensitive data)

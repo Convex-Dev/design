@@ -1,6 +1,6 @@
 // The Convex release that the docs' install snippets and download links name.
 // Docs pages write @CONVEX_RELEASE_VERSION@ in its place; see "Release version" in AGENTS.md.
-export const CONVEX_RELEASE_VERSION = '0.8.19';
+export const CONVEX_RELEASE_VERSION = '0.8.20';
 
 import { fileURLToPath } from 'node:url';
 
