@@ -88,15 +88,29 @@ its atomicity from the atomic operations of the cursor it is derived from.
 
 **Compare-and-Set:** Returns true and updates if and only if the current value equals the expected value (using CVM value equality as defined in CAD002).
 
-**Refused writes:** A cursor that is read-only, or whose location does not exist,
-MUST raise an error for every atomic write operation, whether or not it would
-change the value, and MUST leave the value unchanged. A cursor never creates a
-location: an entry is created by writing the container that holds it. A component
-MAY instead write through a view of its own whose write function constructs the
-missing entry, and its container, within the component's own value, as
-[CAD045](/docs/cad/lattice_apps) permits. Such a view MUST refuse every write where
-the component cannot construct its location, whatever the value, and a write
-through it that changes nothing creates nothing.
+**Refused writes:** A cursor that is read-only, or whose location does not exist
+and that cannot construct it, MUST raise an error for every atomic write
+operation, whether or not it would change the value, and MUST leave the value
+unchanged. A cursor constructs a location only as a lazy cursor; otherwise an
+entry is created by writing the container that holds it.
+
+**Lazy cursors:** A lazy cursor is made with the construction of its location,
+supplied by whoever makes it, and MAY have a default value. A component MAY bind a
+child through a lazy cursor within the component's own value, as
+[CAD045](/docs/cad/lattice_apps) permits.
+
+- A component bound to a lazy cursor MUST behave as it would bound to an ordinary
+  cursor whose value, while the location does not exist, is the lazy cursor's
+  default, except that writes are refused where the location cannot be
+  constructed.
+- While its location does not exist, a lazy cursor MUST read as its default value,
+  or as absent where it has none. A stored nil is present.
+- A write that changes the value MUST construct the location, and any containers
+  missing on the way to it, in the same atomic operation.
+- A write that leaves the value unchanged MUST construct nothing.
+- Where the location cannot be constructed, every write MUST be refused, whatever
+  the value, and MUST leave the value unchanged.
+- Reads MUST NOT construct.
 
 **Update operations:** The update function receives the current value and returns
 the new value. The function MAY be called multiple times if concurrent updates
