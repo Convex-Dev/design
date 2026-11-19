@@ -93,8 +93,13 @@ chooses. These rules hold for every component:
    does not narrow what it publishes. A component that manages only
    `[:region :a]` SHOULD be published at that path.
 
-Reconciling a working copy with its destination uses the merge for that path, as
-specified by CAD035.
+Reconciling a working copy with its destination is the component's, as specified by
+CAD035. Where both sides changed its value, it uses the merge for that path, or
+reconciles three-way against the value both sides last agreed on: a place changed on
+one side takes that side, removals included, and a place changed on both is merged. A
+component whose region another application also changes, such as one that drops
+records it does not retain, SHOULD reconcile three-way, so that publishing its own
+edits does not restore what the other removed.
 
 ### Interest
 
