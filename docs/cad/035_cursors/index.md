@@ -90,9 +90,13 @@ its atomicity from the atomic operations of the cursor it is derived from.
 
 **Refused writes:** A cursor that is read-only, or whose location does not exist,
 MUST raise an error for every atomic write operation, whether or not it would
-change the value, and MUST leave the value unchanged. An entry is created by
-writing the container that holds it. Custom component or cursor implementations
-MAY create locations lazily.
+change the value, and MUST leave the value unchanged. A cursor never creates a
+location: an entry is created by writing the container that holds it. A component
+MAY instead write through a view of its own whose write function constructs the
+missing entry, and its container, within the component's own value, as
+[CAD045](/docs/cad/lattice_apps) permits. Such a view MUST refuse every write where
+the component cannot construct its location, whatever the value, and a write
+through it that changes nothing creates nothing.
 
 **Update operations:** The update function receives the current value and returns
 the new value. The function MAY be called multiple times if concurrent updates
