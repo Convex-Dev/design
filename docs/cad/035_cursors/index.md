@@ -195,8 +195,8 @@ that does not exist is an error before any of its operations run.
 A transformed view reads and writes through a source cursor using functions. A
 writable transformed view has the atomic operations of the cursor contract.
 
-Except for an explicitly supplied default view, transforms MUST preserve source
-absence without invoking their read function.
+Except for a lazy cursor with a default, transforms MUST preserve source absence
+without invoking their read function.
 
 #### Projections
 
@@ -205,17 +205,17 @@ supplies any construction rule for absent storage. For present source storage, a
 supplied projection defines its own viewed value, including nil; absence MUST NOT
 be inferred from a nil projection result.
 
-#### Default views
+#### Default cursors
 
-A component may explicitly opt into `cursor.withDefault(value)`. This returns a
-view whose reads and atomic update functions see the supplied value in place of
-absent storage or nil. Unlike an optional read, this explicitly substitutes for
-stored nil too. Reading or writing back that default MUST leave absent storage
-absent. A changed value is stored normally; writing nil clears storage and
-restores the default view. The caller chooses the default's type. For example, a
-record can supply an empty map before exposing ordinary paths to its fields, while
-a set component handles its own absent field as an empty set. No lattice policy or
-container type is inferred by navigation.
+A cursor has no default; only a lazy cursor supplies one. A *default cursor* is a
+lazy cursor whose location is its source's whole value: its reads and atomic
+update functions see the default in place of an absent or nil source. Unlike an
+optional read, it substitutes for stored nil too. Reading or writing back that
+default MUST leave the source absent. A changed value is written to the source;
+writing nil clears it and restores the default. Whoever makes it chooses the
+default's type. For example, a record can read as an empty map before its fields
+are written, while a set component handles its own absent field as an empty set.
+No lattice policy or container type is inferred by navigation.
 
 #### Signed and stamped views
 
