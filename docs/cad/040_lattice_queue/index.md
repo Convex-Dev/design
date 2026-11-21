@@ -233,9 +233,9 @@ Truncation only advances forward. A `newStartOffset` less than or equal to the c
 | Operation | Description |
 |-----------|-------------|
 | `fork()` | Create an independent copy for isolated work |
-| `sync()` | Merge a forked copy back to its parent |
+| `sync()` | Publish a forked copy into its destination |
 
-Fork and sync follow the standard [Lattice Cursor](../035_cursors/index.md) semantics.
+Fork and sync follow the standard [Lattice Cursor](../035_cursors/index.md) semantics. A fork and its destination are two writers, and a bare queue assumes no order between writers: if records were appended to the same queue on both sides since they last agreed, sync MUST report a conflict and change neither side. A queue that orders its writers, for example by consensus, MAY instead reconcile their records in that order.
 
 ## Reference Implementation
 
