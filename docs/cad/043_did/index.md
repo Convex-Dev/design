@@ -107,6 +107,28 @@ A DID can name a lattice node ([CAD036](../036_lattice_node/index.md)). Its docu
 }]
 ```
 
+### `did:keri`
+
+Convex resolvers MAY support the [did:keri method](https://identity.foundation/keri/did_methods/), whose subject is a [KERI](https://trustoverip.github.io/kswg-keri-specification/) identifier. The identifier's keys are defined by its key event log (KEL): a chain of signed events in which each rotation reveals keys committed to by digest in the event before, so the DID needs neither a registry nor a web host.
+
+```
+did:keri:DNG2arBDtHK_JyHRAq-emRdC6UM-yIpCAeJIWDiXp4Hx
+```
+
+The method-specific identifier is the identifier's prefix in CESR text: a self-addressing prefix (code `E`, the Blake3-256 digest of the inception event) or a basic prefix (an Ed25519 public key, code `D` if its keys can rotate, `B` if they cannot).
+
+The did:keri method leaves finding the KEL out of scope. A Convex resolver obtains it from a source its operator configures, and resolves the DID only from a KEL it has validated itself; nothing the source says about key state is trusted. Validation covers KERI version 1 JSON events of type `icp`, `rot` and `ixn`, carried in a CESR stream with each event's controller signatures attached:
+
+- each event's version string gives its exact size, and its SAID (`d`) is the Blake3-256 digest of the event with `d` (and `i`, for a self-addressing prefix) filled with `#`;
+- the prefix is the inception event's SAID or its single key, as its code says;
+- sequence numbers rise by one and each event's `p` is the SAID of the event before;
+- an event carries Ed25519 indexed signatures from at least the current signing threshold (`kt`) of its signing keys;
+- a rotation's new keys are revealed by the signatures of keys whose digests, over their CESR text, match the previous event's next-key digests (`n`) at the signatures' prior indexes, at least the previous next threshold (`nt`) of them. An identifier with no next-key digests cannot rotate.
+
+An identifier configured establishment-only (`EO` in `c`) accepts no `ixn` events. Weighted thresholds, delegated identifiers (`dip`, `drt`), other serialisations and other key types fail resolution. A stream holding two different events with the same sequence number fails resolution. Witness receipts are not checked, so a controller that signs two different events with the same sequence number can show different verifiers different KELs. A verifier that needs protection from this duplicity must take KELs from a source that detects it, such as its own watcher.
+
+The resolved document has one `Multikey` verification method for each current signing key, identified as `<did>#<key in CESR text>`, with the DID as its `controller`. When the signing threshold is 1, every key is listed in `authentication`, `assertionMethod`, `capabilityInvocation` and `capabilityDelegation`. When it is greater, no single key can act for the subject, so the document lists no verification relationships. The document metadata holds the validated key state as `keyState`: `i`, `s`, `d`, `kt`, `k`, `nt`, `n`, `bt`, `b` and `c` as of the last event. A DID whose source has no KEL gives the DID Resolution error `NOT_FOUND`. A KEL that fails validation, or whose prefix is not the DID's, gives `INVALID_DID_DOCUMENT`.
+
 ## DID Documents
 
 A Convex DID document follows the [W3C DID Core](https://www.w3.org/TR/did-core/) structure. For user accounts with an Ed25519 key, the document includes a verification method and authentication relationship:
@@ -207,6 +229,8 @@ This CAD is under development. The specification will be extended to cover authe
 - [RFC 3986: Uniform Resource Identifier (URI): Generic Syntax](https://www.rfc-editor.org/rfc/rfc3986)
 - [did:key Method](https://w3c-ccg.github.io/did-method-key/)
 - [did:web Method](https://w3c-ccg.github.io/did-method-web/)
+- [did:keri Method](https://identity.foundation/keri/did_methods/)
+- [KERI Specification](https://trustoverip.github.io/kswg-keri-specification/)
 - [CAD004: Accounts](/docs/cad/accounts)
 - [CAD014: Convex Name System](/docs/cad/cns)
 - [CAD022: Trust Monitors](/docs/cad/trustmon)
