@@ -45,6 +45,21 @@ operate on these values but do not affect their encoding or identity. Cursors ha
 no encoding of their own: they are runtime constructs that hold references to
 encoded values.
 
+### Representation precedence
+
+An implementation that can hold a value in different representations SHOULD
+keep the representation already held when an ordinary write leaves a location
+unchanged. When applying a prepared edit, it SHOULD give the destination's
+representation precedence at unchanged locations within the edit.
+
+When switching to persisted data, the implementation SHOULD prefer the
+representation returned by persistence at the saved location. A working copy
+adopting a publication SHOULD prefer the published representation.
+
+These preferences apply only to equivalent values. They do not decide which
+value wins a conflict. A change of representation alone preserves the entire
+value, including any enclosing keys and signed data.
+
 ### Reads
 
 Every cursor MUST offer a required read (`get`), an explicit optional read
