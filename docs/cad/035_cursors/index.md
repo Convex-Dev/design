@@ -27,7 +27,7 @@ The Data Lattice (CAD024) provides decentralised storage using immutable, conten
 
 1. **Track mutable state** - Applications need to maintain and update their current view of lattice data
 2. **Navigate nested structures** - Complex data often requires access to deeply nested values
-3. **Perform atomic updates** - Concurrent access requires safe compare-and-swap semantics
+3. **Perform atomic updates** - Concurrent writers need atomic read-modify-write operations
 4. **Transform and cache values** - Expensive computations benefit from caching and lazy evaluation
 5. **Synchronise changes** - Distributed systems need mechanisms to merge divergent states
 
@@ -47,10 +47,9 @@ encoded values.
 
 ### Representation precedence
 
-An implementation that can hold a value in different representations SHOULD
-keep the representation already held when an ordinary write leaves a location
-unchanged. When applying a prepared edit, it SHOULD give the destination's
-representation precedence at unchanged locations within the edit.
+When reconciling a prepared edit, an implementation SHOULD prefer the
+destination's representation wherever the result is equal to the destination,
+including at unchanged locations within the edit.
 
 When switching to persisted data, the implementation SHOULD prefer the
 representation returned by persistence at the saved location. A working copy
@@ -90,7 +89,7 @@ A writable cursor MUST support the following operations:
 |-----------|-----------|-------------|
 | `set` | `(V) → void` | Sets value atomically |
 | `getAndSet` | `(V) → V` | Sets value, returns previous |
-| `compareAndSet` | `(expected, new) → bool` | Sets if current equals expected |
+| `compareAndSet` | `(expected, new) → bool` | Writes if the current value matches the expected value, returns whether it matched |
 | `getAndUpdate` | `(fn: V→V) → V` | Applies function, returns old value |
 | `updateAndGet` | `(fn: V→V) → V` | Applies function, returns new value |
 | `getAndAccumulate` | `(x, fn: (V,V)→V) → V` | Combines with x, returns old |
@@ -101,7 +100,20 @@ other atomic operations on the same cursor, and MUST remain atomic under
 concurrent access. A cursor derived from another, such as a path or a view, gets
 its atomicity from the atomic operations of the cursor it is derived from.
 
-**Compare-and-Set:** Returns true and updates if and only if the current value equals the expected value (using CVM value equality as defined in CAD002).
+The implementation defines how `compareAndSet` matches the expected value.
+A match MUST imply equality under [CAD002](/docs/cad/values). The comparison
+and any resulting write MUST be atomic. A failed comparison MUST leave the
+cursor unchanged.
+
+The caller supplies the update function. It receives the current value, including
+nil, and returns the value to write. No ambient lattice substitutes a zero value.
+The caller can test a condition and compute a replacement in the same atomic
+update, returning the input to leave the value unchanged.
+
+An implementation MAY run the function again on a fresh snapshot after a
+concurrent change. The function SHOULD be free of side effects. For the
+successful attempt, `getAndUpdate` returns the value before the update and
+`updateAndGet` returns the value after it.
 
 **Refused writes:** A cursor that is read-only, or whose location does not exist
 and that cannot construct it, MUST raise an error for every atomic write
@@ -126,12 +138,6 @@ child through a lazy cursor within the component's own value, as
 - Where the location cannot be constructed, every write MUST be refused, whatever
   the value, and MUST leave the value unchanged.
 - Reads MUST NOT construct.
-
-**Update operations:** The update function receives the current value and returns
-the new value. The function MAY be called multiple times if concurrent updates
-occur (implementations using CAS loops). Plain update functions receive the
-actual stored value, including nil; no ambient lattice substitutes a zero value
-for them.
 
 ### Paths
 
@@ -185,8 +191,8 @@ snapshot can instead use independent root storage.
 
 On sync, an unchanged working value adopts the destination; an unchanged
 destination accepts the working value. If both changed, the fork applies its
-operation-supplied reconciliation function. It publishes by compare-and-set and retries
-when concurrent writes require it. A successful sync returns the published
+operation-supplied reconciliation function. It publishes atomically and retries when
+concurrent writes require it. A successful sync returns the published
 snapshot; later edits may remain pending. A failed preparation or merge MUST NOT
 install a partially prepared value.
 
@@ -280,7 +286,7 @@ describe every class and how they compose. The key classes are:
 | Class | Role |
 |---|---|
 | `ACursor` | Base class of every cursor: reads, atomic operations and path navigation at one location. Code written against it works the same over root storage, a path or a view, so a component need not know where its value lives. It holds no lattice, signer, clock or store. Writable cursors extend `AForkableCursor`, which adds forking. |
-| `Root` | Atomic storage for one value, and the only cursor that holds a value rather than reaching it through another. Its compare-and-set is what every derived cursor's atomicity rests on. |
+| `Root` | Atomic storage for one value, and the only cursor that holds a value rather than reaching it through another. Its atomic updates underpin those of derived cursors. |
 | `ForkedCursor` | A working copy with its own root, reconciled with its destination on each sync. A component can make many local edits and sign or stamp them once, when it publishes. |
 | `ATransformCursor` | Base class of writable views, including paths, projections and default, signed and stamped views. It reads through a view function and rebuilds the source on a changed write, so every view has the same atomic operations. |
 
