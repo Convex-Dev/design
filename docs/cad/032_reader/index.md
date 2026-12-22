@@ -6,28 +6,36 @@ Convex presents users with a rich variety of decentralised data structures.
 
 There is a common requirement for such data structures to be presented in text format. The Reader is a software component that can read CVM Values from a standard `.CVX` file format.
 
-The Convex reader format is defined in an [ANTLR grammar](https://github.com/Convex-Dev/convex/blob/develop/convex-core/src/main/antlr4/convex/core/lang/reader/antlr/Convex.g4)
+This CAD defines the text format: the forms that a Reader accepts, and the CVM Value that each one produces.
 
 ## Format
 
-### Basic Literals
+CVX text is a sequence of **forms**. Each form produces one CVM Value. Letters and digits in the syntax below are ASCII; other Unicode characters may appear in Strings, Characters and comments.
+
+### Basic literals
 
 Most basic values are available as literals in the reader.
 
 ```clojure
 ;; Integers - can be big integers
-1                            
-456576575675675676586787888  
+1
+-15
+456576575675675676586787888
 
 ;; Doubles
 1.0
 -1e89
 ##Inf               ; Positive Infinity
+##-Inf              ; Negative Infinity
 ##NaN               ; Not-a-number
 
-;; Strings 
-"Hello World"                
-"My name is \"Shady\""    ; escaping works like Java
+;; Strings
+"Hello World"
+"My name is \"Shady\""
+
+;; Characters
+\a
+\newline
 
 ;; Booleans
 true
@@ -35,7 +43,55 @@ false
 
 ;; Nil value
 nil
+
+;; Addresses
+#13
+
+;; Blobs
+0x1234abcd
 ```
+
+| Literal | Syntax |
+|---|---|
+| Integer | An optional `-`, then one or more decimal digits |
+| Double | An optional `-` and one or more decimal digits, followed by a fraction, an exponent, or a fraction then an exponent. A fraction is `.` and one or more digits. An exponent is `e` or `E`, an optional `-`, and one or more digits. Also `##Inf`, `##-Inf` and `##NaN` |
+| Boolean | `true` or `false` |
+| Nil | `nil` |
+| Address | `#`, then one or more decimal digits |
+| Blob | `0x`, then two hexadecimal digits for each byte, in either case. `0x` alone is the empty Blob |
+
+A number ends at whitespace, a bracket, a comment or the end of the text. Any other character directly after it is an error, as in `12a`.
+
+There is no `+` sign for numbers, and a Double needs a digit before its `.`: `+1` and `.5` are Symbols.
+
+#### Strings
+
+A String is enclosed in double quotes, and may contain line breaks. A `"` or `\` inside it MUST be escaped. The escapes are:
+
+| Escape | Character |
+|---|---|
+| `\b` | Backspace |
+| `\t` | Tab |
+| `\n` | Line feed |
+| `\f` | Form feed |
+| `\r` | Carriage return |
+| `\"` | Double quote |
+| `\'` | Single quote |
+| `\\` | Backslash |
+| `\0` to `\377` | The character with that octal code, written with one to three octal digits. Three digits are allowed only when the first is `0` to `3` |
+| `\uXXXX` | The UTF-16 code unit with that value, written with four hexadecimal digits. A character outside the Basic Multilingual Plane is written as a surrogate pair, e.g. `\uD83D\uDE00` |
+
+A `\` followed by anything else is an error.
+
+#### Characters
+
+A Character is a `\` followed by one of:
+
+- any single character, e.g. `\a` or `\(`
+- `u` and four hexadecimal digits, e.g. `\u0041`
+- one of the names `newline`, `return`, `space`, `tab`, `formfeed` or `backspace`
+
+The longest match applies, so `\newline` is one Character rather than `\n` followed by other text.
 
 ### Data structures
 
@@ -56,6 +112,8 @@ nil
 #Index {0x1234 :foo}
 ```
 
+Each contains zero or more forms, and MUST be closed by the bracket that matches its opening one. A Map alternates keys and values, so it MUST contain an even number of forms.
+
 ### Symbols
 
 Symbols consist of alphanumeric characters plus any of: `.*+!-_?$%&=<>:#`
@@ -72,12 +130,16 @@ mysym1456757
 
 Symbols cannot start with a number, `:` or `#` (since these map to other readable types). These characters *are* valid elsewhere in the symbol.
 
-Symbols MUST be 1-128 UTF-8 characters in length. This restriction has two purposes:
-- It ensure that symbols are *always* embedded values
+There are three special cases:
+
+- `/` on its own is a Symbol.
+- `#%` followed by a symbolic name is a Symbol whose name includes the `#%`, e.g. `#%foo`.
+- `nil`, `true` and `false` are literals, not Symbols.
+
+Symbols MUST be 1-128 bytes in length, as [CAD002](../002_values/index.md) specifies. This restriction has several purposes:
+- It ensures that symbols are *always* embedded values
 - It discourages excessive name lengths: symbols are intended for human readability!
 - Empty symbols would be problematic for many reasons
-
-Note: 
 
 ### Keywords
 
@@ -91,22 +153,53 @@ Examples:
 :special-key
 ```
 
+`:/` is also a Keyword. Any further `:` characters before the name are part of it, so `::foo` is the Keyword whose name is `:foo`.
+
 ### Whitespace
 
-Whitespace is any combination of space, tab, comma and newline characters.
+Whitespace is any combination of space, tab, comma, line feed and carriage return characters.
 
-Line comments are also considered whitespace. A line comment is the semicolon `;` to the end of the line
+Line comments are also considered whitespace. A line comment is the semicolon `;` to the end of the line.
 
 ```clojure
 ;;;; This is a line comment
 
 [some symbols]   ; This is also a comment that will be treated as whitespace
+```
 
 Whitespace MAY be omitted in cases where there is no ambiguity, e.g.:
 
 ```clojure
 (+(+ 2 3)(+ 4 5))
 ```
+
+#### Discarded forms
+
+`#_` discards the form that follows it. It can be used wherever a sequence of forms is read, including inside a data structure. Several in a row discard the same number of forms.
+
+```clojure
+[1 #_ 2 3]
+=> [1 3]
+
+[#_ #_ 1 2 3]
+=> [3]
+```
+
+### Quoting and lookup
+
+These prefixes and paths are shorthand for Lists:
+
+| Syntax | Produces |
+|---|---|
+| `'form` | `(quote form)` |
+| `` `form `` | `(quasiquote form)` |
+| `~form` | `(unquote form)` |
+| `~@form` | `(unquote-splicing form)` |
+| `@name` | `(resolve name)` |
+| `foo/bar` | `(lookup foo bar)` |
+| `#13/bar` | `(lookup #13 bar)` |
+
+In a path, each `/` and the name after it directly follow the part before. A longer path nests from the left: `foo/bar/baz` produces `(lookup (lookup foo bar) baz)`.
 
 ### Syntax Objects
 
@@ -125,7 +218,7 @@ Syntax objects can be specified in the Reader with the `^` symbol preceding some
 ^:test (fn [] (test-name))
 ```
 
-Note: The Convex Lisp compiler generally compiles syntax objects to and expression that returns the value, rather than the syntax object itself. So you may need to quote a syntax object if you wish to obtain one in CVM code:
+Note: The Convex Lisp compiler generally compiles syntax objects to an expression that returns the value, rather than the syntax object itself. So you may need to quote a syntax object if you wish to obtain one in CVM code:
 
 ```clojure
 ^:foo [1 2 3]
@@ -141,7 +234,7 @@ Note: The Convex Lisp compiler generally compiles syntax objects to and expressi
 
 ### Tagged values
 
-The reader supported **tagged values** where custom tags indicate how a value should be interpreted.
+The reader supports **tagged values** where custom tags indicate how a value should be interpreted. A tag is `#` followed by a letter, then any number of letters, digits and `.` characters. It applies to the form that follows it.
 
 ```clojure
 ;; You can tag with #Index to signify an Index rather than a regular map
@@ -157,24 +250,13 @@ The reader supported **tagged values** where custom tags indicate how a value sh
          :value {:origin #12,:sequence 5,:command 1}}
 ```
 
-Currently, this is mostly useful for CVM types such as records which do not have a direct data structure representation. In the future, this may be extended to allow more custom types.
+This is mostly useful for CVM types such as records which do not have a direct data structure representation. In the future, this may be extended to allow more custom types.
+
+### Encoded values
+
+Any CVM Value can be written as `#[`, the hexadecimal digits of its [CAD003](../003_encoding/index.md) encoding, and `]`, with no whitespace between them. For example, `#[1101]` is the Integer `1`.
 
 ## Usage
-
-### Java API
-
-Most functions of the reader are available through the static `convex.core.lang.Reader` class in the `convex-core` module. The reader takes arbitrary character strings and returns an appropriate Convex data value.
-
-Example usage:
-
-```java
-import convex.core.lang.Reader
-
-// These will throw a ClassCastException if the value is not of the correct type
-AVector<ACell> myVector = Reader.read("[1 2 3]");
-AInteger myVector = Reader.read("546456456");
-Symbol sym = Reader.read("foobar");
-```
 
 :::danger
 If receiving symbols as strings from untrusted sources, ensure these are passed through the reader and result in a valid symbol rather than used directly. This is to avoid possible code injection attacks. The string `"filler-symbol (malicious-code)"` is an instructive example.
@@ -194,3 +276,41 @@ Applications SHOULD name readable files with the `.cvx` extension.
 The mime type used for Convex reader compatible files is `application/cvx`
 
 Applications SHOULD return `application/cvx` as the `Content-Type` header in response to HTTP requests that return `.cvx` readable text files.
+
+## Reference implementation
+
+The reference implementation is the `convex.core.lang.Reader` class in the Convex `convex-core` module (Java):
+
+```java
+import convex.core.data.ACell;
+import convex.core.data.AVector;
+import convex.core.data.Symbol;
+import convex.core.data.prim.AInteger;
+import convex.core.lang.Reader;
+
+public class ReaderExample {
+    public static void main(String[] args) {
+        // Each throws a ClassCastException if the value is not of the expected type
+        AVector<ACell> vector = Reader.read("[1 2 3]");
+        AInteger integer = Reader.read("546456456");
+        Symbol symbol = Reader.read("foobar");
+    }
+}
+```
+
+- `Reader.read` reads text that contains exactly one form, and `Reader.readAll` reads every form in a text. Errors in the syntax give the line and column where the problem was found.
+- `Reader.readOne` reads the next form from a stream and leaves the rest unread. A console or socket can use it to handle each form as soon as it is complete.
+- The syntax is written as an [ANTLR grammar](https://github.com/Convex-Dev/convex/blob/develop/convex-core/src/main/antlr4/convex/core/lang/reader/antlr/Convex.g4), which can be a starting point for a parser in any language that ANTLR supports.
+
+Some behaviour may not be expected from the format alone:
+
+- `Index`, `Result` and `Signed` are the tags with a defined meaning. Any other tag is ignored, and the value after it is returned unchanged.
+- If a Map repeats a key, the last value is used.
+- Metadata that is not a Map or Keyword is treated in the same way as a Symbol, so `^"text" foo` has the metadata `{:tag "text"}`.
+- Text that starts like a negative number but continues with two or more other characters, such as `-1ab`, is read as a Symbol rather than rejected.
+
+## See also
+
+- [CAD002: CVM Values](../002_values/index.md)
+- [CAD003: Encoding](../003_encoding/index.md)
+- [CAD026: Convex Lisp](../026_lisp/index.md)
