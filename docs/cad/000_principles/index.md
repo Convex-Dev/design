@@ -100,5 +100,16 @@ Type names like the Convex Vector or the Java type Object should be capitalised.
 
 Where possible, follow RFC style MUST, SHOULD, MAY, SHOULD NOT etc. in formal specifications.
 
+### Specification and reference implementation
 
+A CAD is a specification. The specification text MUST stand on its own: a reader should be able to build a compatible implementation from it without consulting the Convex source code. It covers what another implementation can observe or must follow.
 
+Notes on the reference implementation are welcome, and SHOULD be in a separate section headed "Reference implementation". That section is informative: it adds no requirements to the specification.
+
+The notes SHOULD cover the points that matter most to a reader, rather than describe the implementation in full. Useful points include:
+
+- where to find the implementation, and its main entry points
+- features and design choices that others can use, build on or learn from, and the benefit they bring
+- behaviour that an implementer or user would not expect from the specification alone, including any known deviation from it
+
+For further detail, link to the source code and design documents in the [Convex repository](https://github.com/Convex-Dev/convex). [CAD035](../035_cursors/index.md#reference-implementation) is an example of this approach.
