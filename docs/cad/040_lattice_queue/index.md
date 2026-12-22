@@ -8,6 +8,8 @@ Queues are organised into **topics**: each topic contains a set of numbered **pa
 
 Where the [KV Database](../037_kv_database/index.md) models shared mutable state, the Lattice Queue models an ordered stream of events. Together they cover the two fundamental patterns of distributed data: state and logs.
 
+This CAD is an early draft. It records ideas from the implementation, and its rules are not yet settled.
+
 ## Motivation
 
 Distributed systems frequently need ordered, durable message streams between producers and consumers. Common requirements include:
