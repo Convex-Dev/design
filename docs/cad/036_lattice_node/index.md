@@ -353,7 +353,7 @@ Nodes SHOULD implement automatic propagation of updates to peers.
 #### Broadcast Triggers
 
 Propagation SHOULD be triggered when:
-- Local value changes (via cursor update)
+- Local value changes
 - Merge produces a new value
 - Periodic root sync interval elapses
 
@@ -361,8 +361,8 @@ Propagation SHOULD be triggered when:
 
 | Parameter | Recommended Value | Description |
 |-----------|-------------------|-------------|
-| MIN_BROADCAST_DELAY | 50ms | Minimum time between broadcasts |
-| ROOT_SYNC_INTERVAL | 30 seconds | Interval for root-only sync |
+| Minimum broadcast delay | 50ms | Minimum time between broadcasts |
+| Root sync interval | 30 seconds | Interval for root-only sync |
 
 #### Delta Broadcasting
 
@@ -432,44 +432,31 @@ A component that addresses a value location as its JSON rendering shows it ([CAD
 
 CVM-native code that already uses canonical key types does not need resolution.
 
-### Thread Safety
+### Concurrent Operation
 
-Lattice Nodes MUST be thread-safe:
-- Cursor operations MUST be atomic
-- Multiple concurrent merges MUST produce consistent results
-- Propagation MUST not interfere with local operations
-
-Implementations SHOULD use appropriate synchronisation primitives (atomic references, locks, etc.) for the target language/platform.
+A Lattice Node MUST remain consistent when it handles many operations at once:
+- Each update to published state MUST be atomic
+- Concurrent merges MUST give the same result as applying them one at a time in some order
+- Propagation MUST NOT interfere with local operations
 
 ## Standard Lattice Types
 
-Nodes MAY implement these standard lattice types:
+Nodes MAY implement these standard lattice types, which [CAD024](/docs/cad/data_lattice) defines:
 
 | Type | Merge Behaviour | Zero Value |
 |------|-----------------|------------|
-| SetLattice | Set union | Empty set |
-| MaxLattice | Maximum value | 0 (or min value) |
-| MapLattice | Recursive merge of entries by key | Empty map |
-| IndexLattice | Union of keys, per-entry child merge | Empty index |
-| KeyedLattice | Per-key statically-typed child lattices | Per-key zeros |
-| LWWLattice | Whole value with the newer timestamp wins (durable deletes) | nil |
-| JSONLattice | Structural navigation only (defines no merge) | Empty container by key shape |
-| DataLattice | Union of hash-indexed values | Empty index |
-| SignedLattice | Validates signatures on merge; signs on write at the boundary | nil |
-| OwnerLattice | Per-owner signed data maps | Empty map |
+| Set Lattice | Set union | Empty set |
+| Max Lattice | Maximum value | 0 (or min value) |
+| Map Lattice | Recursive merge of entries by key | Empty map |
+| Index Lattice | Union of keys, per-entry child merge | Empty index |
+| Keyed Lattice | Per-key statically-typed child lattices | Per-key zeros |
+| LWW Lattice | Whole value with the newer timestamp wins (durable deletes) | nil |
+| JSON Lattice | Structural navigation only (defines no merge) | Empty container by key shape |
+| Data Lattice | Union of hash-indexed values | Empty index |
+| Signed Lattice | Validates signatures on merge; signs on write at the boundary | nil |
+| Owner Lattice | Per-owner signed data maps | Empty map |
 
-The standard ROOT lattice structure uses a `KeyedLattice` backed by an `Index<Keyword, ACell>`, which provides lexicographic key ordering and compatibility with both CVM keyword paths and JSON string paths (keywords and strings share the same blob representation in the Index):
-
-```
-KeyedLattice (Index<Keyword, ACell>) {
-    :data  → DataLattice
-    :fs    → OwnerLattice(MapLattice(DLFSLattice))
-    :kv    → OwnerLattice(MapLattice(KVStoreLattice))
-    :queue → OwnerLattice(MapLattice(TopicLattice))
-    :p2p   → P2PLattice
-    :local → LocalLattice
-}
-```
+The root lattice is a Keyed Lattice of regions. [CAD053](/docs/cad/lattice_regions) lists the regions and where each is defined. The root value is an Index with Keyword keys, so its entries are in lexicographic key order. A Keyword and a String with the same text address the same entry, so both CVM paths and JSON paths can reach it.
 
 ## Comparison with CPoS Peers
 
@@ -478,7 +465,7 @@ KeyedLattice (Index<Keyword, ACell>) {
 | Purpose | Data replication | Global consensus |
 | Consensus | None (CRDT merge) | Convergent Proof of Stake |
 | State | Single lattice value | Full blockchain state |
-| Messages | 4 types | Many (BELIEF, TRANSACT, etc.) |
+| Messages | 5 types | Many (BELIEF, TRANSACT, etc.) |
 | Authentication | Optional (per lattice type) | Ed25519 required |
 | Ordering | Unordered (commutative) | Ordered transactions |
 
@@ -493,7 +480,7 @@ The receiving merge MUST itself reject invalid received values (see [Lattice (Me
 
 ### Signature Verification
 
-When using SignedLattice or OwnerLattice types, nodes MUST verify Ed25519 signatures on received data before accepting merges.
+When using Signed Lattice or Owner Lattice types, nodes MUST verify Ed25519 signatures on received data before accepting merges.
 
 ### Denial of Service Mitigation
 
@@ -520,35 +507,29 @@ Optional configuration:
 - Per-group initial peer or discovery policy
 - Propagation timing, queue, acquisition and message limits
 
----
+## Reference implementation
 
-## Reference Implementation
+The reference implementation is in the Convex `convex-peer` module (Java), package `convex.node`, with the application host in `convex.lattice` (`convex-core`).
 
-A reference implementation is provided in the Convex `convex-peer` module (Java).
+| Specification concept | Java class |
+|---|---|
+| Application host | `LatticeHost` |
+| Lattice Node | `NodeServer` |
+| Lattice Node with listeners and groups | `LatticeNode` |
+| Listener | `LatticeListener` |
+| Propagation policy group | `LatticePropagator` |
+| Outbound routes of a group | `LatticeConnectionManager` |
 
-### Classes
+A `LatticeHost` is assembled with its applications and then served by `NodeServer`. `LatticeNode` is the standard assembly of a `NodeServer` with its listeners and propagation groups, each a `LatticePropagator` with its own serving store. The [lattice applications guide](https://github.com/Convex-Dev/convex/blob/develop/convex-core/docs/LATTICE_APPLICATIONS.md) describes how a service assembles these parts.
 
-| Specification Concept | Java Class | Package |
-|-----------------------|------------|---------|
-| Application host | `LatticeHost<V>` | `convex.lattice` |
-| Lattice Node | `NodeServer<V>` | `convex.node` |
-| Lattice Node with listeners and groups | `LatticeNode<V>` | `convex.node` |
-| Listener | `LatticeListener` | `convex.node` |
-| Propagation Policy Group | `LatticePropagator` | `convex.node` |
-| Outbound Route Manager | `LatticeConnectionManager` | `convex.node` |
+Some design choices may be useful to other implementers:
 
-A `LatticeHost` is assembled with its applications and then served by
-`NodeServer`. `LatticeNode` is the standard assembly of a `NodeServer` with its
-listeners and propagation groups, each a `LatticePropagator` with its own serving
-store. How a service assembles these parts is described in
-`convex-core/docs/LATTICE_APPLICATIONS.md` in the Convex repository.
+- **One encoding for every peer.** A delta is encoded once, and the same immutable messages are sent to each peer, so adding a peer does not repeat the encoding work.
+- **Slow peers do not delay others.** Each connection has its own bounded queue. When one is full, only that peer misses the update, and it recovers through a later update or root sync.
+- **Combined updates.** Updates that arrive while a group is still sending are combined, and the group sends only the latest state. This is how broadcasts are limited: there is no fixed minimum delay between them.
+- **Configurable root sync.** Each group sends its root every 30 seconds by default, which also keeps quiet connections open. The interval can be changed, or root sync turned off.
 
-### Implementation Notes
-
-- The Java implementation uses Netty for network I/O
-- Thread safety is provided via `java.util.concurrent.atomic.AtomicReference`
-- Delta encoding uses the `Cells.announce()` mechanism for novelty detection
-- Other language implementations should use equivalent networking and concurrency primitives
+The design documents on [lattice networking](https://github.com/Convex-Dev/convex/blob/develop/convex-peer/docs/LATTICE_NETWORKING.md) and [propagation](https://github.com/Convex-Dev/convex/blob/develop/convex-peer/docs/PROPAGATION.md) give the details.
 
 ## See Also
 
