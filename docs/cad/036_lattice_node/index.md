@@ -302,10 +302,6 @@ An unverified connection MUST supply a complete value and MUST NOT trigger
 missing-cell acquisition. This prevents unsolicited partial data from writing
 arbitrary cells into a serving store.
 
-**Recommended parameters:**
-- Maximum retry attempts: 3
-- Acquisition timeout per peer: 5 seconds
-
 #### Data Acquisition Algorithm
 
 ```
@@ -361,7 +357,6 @@ Propagation SHOULD be triggered when:
 
 | Parameter | Recommended Value | Description |
 |-----------|-------------------|-------------|
-| Minimum broadcast delay | 50ms | Minimum time between broadcasts |
 | Root sync interval | 30 seconds | Interval for root-only sync |
 
 #### Delta Broadcasting
