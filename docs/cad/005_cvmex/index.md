@@ -83,8 +83,6 @@ Regular CVM Execution of operations occurs in a Context. A Context is required t
 - The latest operation Result Register 
 - An Exception value, if an Exception has been thrown
 
-For Performance reasons, Contexts are implemented as mutable Objects on the JVM. A complete copy of a Context can however be created cheaply with `Context.fork()`, since the immutable values that the Context refers to can be safely shared by multiple threads / Contexts.
-
 ## Ops
 
 CVM operations are referred to as "Ops", which represent the fundamental executable code on the CVM. These can be considered as the "bytecode" of the CVM, and are typically produced by compilation of CVM code (which may be performed by either an on-chain compiler or an off-chain tool).
@@ -334,18 +332,23 @@ Memory management is a critical aspect of any scalable computational system. The
 
 The CVM therefore implements full automatic garbage collection - values which are no longer referenced are automatically discarded from memory without the need for any programmer intervention.
 
-### A note on the efficiency of GC
+This specification does not require persistent storage, though Peers are expected to use it for CVM values. An implementation MAY also discard values from memory while they are still reachable, provided that it can recover them from storage on demand.
 
-We note that GC is an important prerequisite for high performance in an execution that depends heavily on immutable, persistent data structures. Some reasons for this:
+## Reference implementation
 
-- It allows safe structural sharing of values without the need to resort to cumbersome and computationally expensive approaches such as reference counting.
-- Approaches that are dependent on "ownership" of memory (RAII, Rust-style borrowing) are not effective when there is a need to make multiple, cheap `O(1)` copies of references.
-- Modern generational GCs are extremely efficient - in may cases better than traditional heap-based allocators
+The reference implementation is in the Convex `convex-core` module (Java), package [`convex.core.cvm`](https://github.com/Convex-Dev/convex/tree/develop/convex-core/src/main/java/convex/core/cvm). The main entry points are:
 
-### Further implementation notes
+| Class | Role |
+|---|---|
+| `State` | The State as an immutable value. `applyBlock` performs the State Transition for one Block and returns the new State with the transaction results. |
+| `Context` | The execution Context, including the Result Register, juice, local bindings and log. |
+| `AOp` | Base class of all Ops. The individual Ops are in `convex.core.cvm.ops`. |
 
-- While the CVM specification does not require persistent storage, it is expected that Peers will rely upon persistent storage for CVM Objects. To the extend that CVM values are written to persistent storage in a database, Peers may need to perform a separate garbage collection phase on the database
-- The current CVM implementation makes use of JVM `SoftReference`s and lazy loading, which allows the host JVM to garbage collect values in many cases even if they are still potentially reachable. This is safe provided that the values can be recovered from storage on demand if required. The advantage of this approach is that it allows the processing of large CVM data structures (such as the State itself) even if these structures exceed the size of available Peer memory.
+Some design choices may be useful to other implementers:
+
+- **Cheap copies of a Context.** A `Context` is a mutable object, which avoids allocating a new one for every step. The values it refers to are immutable, so `Context.fork()` copies only the Context itself and shares everything else, including the State. Code can therefore run in a fork, and its effects can be dropped by discarding the fork.
+- **States larger than memory.** Values held in storage are reached through soft references and loaded when needed. The JVM can reclaim them under memory pressure, so a Peer can process a State that is larger than its available memory.
+- **Garbage collected memory.** Immutable values share structure freely, and many short-lived references to them are created during execution. A garbage collector supports this without reference counting or tracking a single owner for each value. Values written to a database need a separate collection step, which [CAD049](../049_etch_gc/index.md) describes for the Etch store.
 
 ## See Also
 
