@@ -60,7 +60,7 @@ nil
 | Address | `#`, then one or more decimal digits |
 | Blob | `0x`, then two hexadecimal digits for each byte, in either case. `0x` alone is the empty Blob |
 
-A number ends at whitespace, a bracket, a comment or the end of the text. Any other character directly after it is an error, as in `12a`.
+A number ends at whitespace, a bracket, a comment or the end of the text. Any other character directly after it is an error, as in `12a` or `-1ab`.
 
 There is no `+` sign for numbers, and a Double needs a digit before its `.`: `+1` and `.5` are Symbols.
 
@@ -128,7 +128,7 @@ mysym1456757
 +++<>+++
 ```
 
-Symbols cannot start with a number, `:` or `#` (since these map to other readable types). These characters *are* valid elsewhere in the symbol.
+Symbols cannot start with a number (including a `-` followed by a digit), `:` or `#`, since these map to other readable types. These characters *are* valid elsewhere in the symbol.
 
 There are three special cases:
 
@@ -250,6 +250,8 @@ The reader supports **tagged values** where custom tags indicate how a value sho
          :value {:origin #12,:sequence 5,:command 1}}
 ```
 
+`Index`, `Result` and `Signed` are the only defined tags. Any other tag is an error.
+
 This is mostly useful for CVM types such as records which do not have a direct data structure representation. In the future, this may be extended to allow more custom types.
 
 ### Encoded values
@@ -304,11 +306,11 @@ public class ReaderExample {
 
 Some behaviour may not be expected from the format alone:
 
-- `Index`, `Result` and `Signed` are the tags with a defined meaning. Any other tag is ignored, and the value after it is returned unchanged.
+- An undefined tag is currently ignored rather than reported as an error, so `#foo 1` is read as `1`.
 - If a Map repeats a key, the last value is used.
 - Metadata that is not a Map or Keyword is treated in the same way as a Symbol, so `^"text" foo` has the metadata `{:tag "text"}`.
 - `Reader.read` and `Reader.readAll` allow whitespace before the `/` in a path, so `foo /bar` is read as `(lookup foo bar)`. `Reader.readOne` ends the form at the whitespace.
-- Text that starts like a negative number but continues with two or more other characters, such as `-1ab`, is read as a Symbol rather than rejected.
+- A negative number followed directly by two or more other characters, such as `-1ab`, is currently read as a Symbol rather than reported as an error.
 
 ## See also
 
