@@ -76,7 +76,7 @@ Following the Kafka model, queues are grouped into **topics**. A topic is a name
 - **Scaling writes** — each partition has its own leader, so a topic as a whole can accept writes from multiple nodes
 - **Key-based routing** — records with the same key are routed to the same partition, preserving per-key ordering
 
-When a record is offered to a topic with a key, the partition is selected deterministically from the key hash: `partition = floorMod(hash(key), numPartitions)`. (`floorMod` rather than `abs(...) % n`, so the result is always in range even for extreme hash values.)
+When a record is offered to a topic with a key, the partition is selected deterministically from the key hash: `partition = floorMod(hash(key), numPartitions)`. Here `floorMod` is the remainder that is never negative, so the result is always in range.
 
 Topic metadata (such as `:num-partitions`) is carried in a separate metadata map alongside the partitions.
 
@@ -91,20 +91,16 @@ Truncation is monotonic: the start offset can only increase. In a lattice merge,
 ### Global Lattice Region
 
 :::note Provisional structure
-The naming and structure of the global `:queue` region is still being refined and may change in future revisions. This section documents the current implementation.
+The naming and structure of the global `:queue` region is still being refined and may change in future revisions.
 :::
 
-The standard lattice ROOT registers the `:queue` region as:
+The `:queue` region ([CAD053](../053_lattice_regions/index.md)) is an Owner Lattice. Each owner has a signed map of topic names to topics:
 
 ```
-:queue → OwnerLattice → MapLattice → TopicLattice
+:queue / <owner-key> → Signed({<topic-name> → topic state, ...})
 ```
 
-That is: each owner has a signed map of topic names to topics. The full path to a specific partition's queue state is:
-
-```
-:queue / <owner-key> → Signed({<topic-name> → TopicState, ...})
-```
+The map is a Map Lattice ([CAD024](../024_data_lattice/index.md)): topics with the same name merge as specified below.
 
 ### Topic State
 
@@ -182,74 +178,64 @@ Metadata merges by map union: keys from both sides are included, with the local 
 
 ## Operations
 
+This section defines what each operation does. An implementation may name and present them in the way that suits its language.
+
 ### Producer
 
-| Operation | Description |
-|-----------|-------------|
-| `offer(value)` | Append a record with the given value; auto-assigns timestamp |
-| `offer(key, value)` | Append a keyed record |
-| `offer(key, value, headers)` | Append a full record with headers |
-
-All `offer` variants return the absolute offset assigned to the new record.
+**Append** adds a record at the end offset. It takes a value, and optionally a key and headers. The record's timestamp is assigned automatically. Append returns the absolute offset assigned to the new record, which is the end offset before the append.
 
 ### Consumer
 
-| Operation | Description |
+| Operation | Result |
+|-----------|--------|
+| Read at an offset | The record at that absolute offset, or its value alone; nil if the offset is out of range |
+| Read first or last | The first or last record present, or its value alone; nil if the queue is empty |
+| Read a range | The values from one absolute offset to another, including both ends |
+
+An offset is in range if it is at least the start offset and less than the end offset. Consumer operations are read-only and do not modify the queue.
+
+### Queue information
+
+| Property | Description |
 |-----------|-------------|
-| `peek(offset)` | Read the value at an absolute offset (nil if out of range) |
-| `peekEntry(offset)` | Read the full record at an absolute offset |
-| `peekFirst()` / `peekLast()` | Read the first / last value |
-| `peekFirstEntry()` / `peekLastEntry()` | Read the first / last full record |
-| `range(from, to)` | Read values in an offset range (inclusive) |
+| Start offset | First valid absolute offset |
+| End offset | Next offset to be written (exclusive) |
+| Size | Number of records physically present; the queue is empty when this is zero |
 
-Consumer operations are read-only and do not modify the queue.
+### Reading and writing metadata
 
-### Queue Info
+A metadata value can be read or written by its key.
 
-| Operation | Description |
-|-----------|-------------|
-| `startOffset()` | First valid absolute offset |
-| `endOffset()` | Next offset to be written (exclusive) |
-| `size()` | Number of records physically present |
-| `isEmpty()` | Whether the queue contains any records |
+### Truncating
 
-### Metadata
+**Truncate** takes a new start offset, advances the start offset to it and discards earlier records.
 
-| Operation | Description |
-|-----------|-------------|
-| `getMeta(key)` | Read a metadata value |
-| `setMeta(key, value)` | Write a metadata value |
+Truncation only advances forward. A new start offset less than or equal to the current start offset has no effect.
 
-### Truncation
+### Fork and sync
 
-| Operation | Description |
-|-----------|-------------|
-| `truncate(newStartOffset)` | Advance start offset and discard earlier records |
-
-Truncation only advances forward. A `newStartOffset` less than or equal to the current start offset is a no-op.
-
-### Lattice Operations
-
-| Operation | Description |
-|-----------|-------------|
-| `fork()` | Create an independent copy for isolated work |
-| `sync()` | Publish a forked copy into its destination |
+**Fork** creates an independent copy of a queue for isolated work. **Sync** publishes a forked copy into its destination.
 
 Fork and sync follow the standard [Lattice Cursor](../035_cursors/index.md) semantics. A fork and its destination are two writers, and a bare queue assumes no order between writers: if records were appended to the same queue on both sides since they last agreed, sync MUST report a conflict and change neither side. A queue that orders its writers, for example by consensus, MAY instead reconcile their records in that order.
 
-## Reference Implementation
+## Reference implementation
 
-A reference implementation is provided in the Convex `convex-core` module (Java), in the `convex.lattice.queue` package.
+The reference implementation is in the Convex `convex-core` module (Java), package [`convex.lattice.queue`](https://github.com/Convex-Dev/convex/tree/develop/convex-core/src/main/java/convex/lattice/queue).
 
 | Concept | Class |
 |---------|-------|
-| Queue state lattice | `QueueLattice` |
-| Record structure utilities | `QueueEntry` |
-| Queue API | `LatticeQueue` |
-| Topic state lattice | `TopicLattice` |
-| Topic API (partitions, metadata, keyed routing) | `LatticeTopic` |
-| Concurrent topic wrapper (per-partition locking) | `ConcurrentTopic` |
-| Message queue system (topics map) | `LatticeMQ` |
+| One owner's topics, the usual starting point | `LatticeMQ` |
+| Topic: partitions, metadata and routing by key | `LatticeTopic` |
+| Queue: append (`offer`), read (`peek`, `range`), `truncate`, `fork` and `sync` | `LatticeQueue` |
+| Batched producers for a topic | `ConcurrentTopic` |
+| Merge rules for a queue and a topic | `QueueLattice`, `TopicLattice` |
+
+Some design choices may be useful to other implementers:
+
+- **Checking only new records.** The entries of two copies of a queue share structure. When a longer copy arrives, the merge finds the part that both copies share and validates only the records after it, so extending a large queue does not mean checking all of it again.
+- **Parallel producers.** `ConcurrentTopic` runs one worker for each partition. Each worker appends to its own fork and publishes a batch at a time, so partitions do not wait for each other. Its queues are bounded, and producers wait when one is full.
+
+For keyed records, `LatticeTopic` takes `hash(key)` to be the last 8 bytes of the key's value ID, read as a big-endian signed 64-bit integer.
 
 ## See Also
 
