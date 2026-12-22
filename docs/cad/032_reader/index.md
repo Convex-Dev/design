@@ -307,6 +307,7 @@ Some behaviour may not be expected from the format alone:
 - `Index`, `Result` and `Signed` are the tags with a defined meaning. Any other tag is ignored, and the value after it is returned unchanged.
 - If a Map repeats a key, the last value is used.
 - Metadata that is not a Map or Keyword is treated in the same way as a Symbol, so `^"text" foo` has the metadata `{:tag "text"}`.
+- `Reader.read` and `Reader.readAll` allow whitespace before the `/` in a path, so `foo /bar` is read as `(lookup foo bar)`. `Reader.readOne` ends the form at the whitespace.
 - Text that starts like a negative number but continues with two or more other characters, such as `-1ab`, is read as a Symbol rather than rejected.
 
 ## See also
