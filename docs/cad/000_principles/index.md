@@ -104,6 +104,8 @@ Where possible, follow RFC style MUST, SHOULD, MAY, SHOULD NOT etc. in formal sp
 
 A CAD is a specification. The specification text MUST stand on its own: a reader should be able to build a compatible implementation from it without consulting the Convex source code. It covers what another implementation can observe or must follow.
 
+Some CADs instead specify a particular implementation, tool or operating practice. These SHOULD say so in their overview, and MAY describe the implementation directly.
+
 Notes on the reference implementation are welcome, and SHOULD be in a separate section headed "Reference implementation". That section is informative: it adds no requirements to the specification.
 
 The notes SHOULD cover the points that matter most to a reader, rather than describe the implementation in full. Useful points include:
