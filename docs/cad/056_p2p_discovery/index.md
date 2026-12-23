@@ -117,10 +117,11 @@ results derived from that publication. It SHOULD discard obsolete copies
 held solely for discovery.
 
 In the [proposed publication format](#principal-publications), a signed
-record containing only `:timestamp` is a **tombstone**. It withdraws the
-entire publication. A receiver keeps the tombstone in the owner's slot
-and can relay it to other replicas. Discovery results omit the withdrawn
-publication. The principal can publish again with a later timestamp.
+record containing only `:timestamp` and optionally `:expiry` is a
+**tombstone**. It withdraws the entire publication immediately. A receiver
+keeps the tombstone in the owner's slot and can relay it to other replicas.
+Discovery results omit the withdrawn publication. The principal can publish
+again with a later timestamp.
 
 When a peer offers an otherwise valid publication older than the tombstone
 held for the same principal, the receiver SHOULD push the signed tombstone
@@ -135,11 +136,11 @@ push if the route is unavailable or congested. Equal timestamps do not
 trigger this recommendation.
 
 A node chooses how long to retain a tombstone. While retained it prevents
-an earlier record from winning the merge. Once the node discards the
-tombstone and forgets the version, a previously offline replica could
-reintroduce an older record. No fixed waiting period guarantees that
-every replica has seen the withdrawal. Simply deleting the local slot
-conveys no withdrawal to other nodes.
+an earlier record from winning the merge. A previously offline replica
+could reintroduce a still-valid older record if the node forgets the
+winning version too soon. [Publication expiry](#publication-expiry)
+limits this risk. Simply deleting the local slot conveys no withdrawal
+to other nodes.
 
 Withdrawal changes what the principal publishes. It cannot erase copies
 already acquired by others. Older cells may remain accessible by hash
@@ -223,21 +224,49 @@ signed map.
 | Field | Representation | Meaning |
 | --- | --- | --- |
 | `:timestamp` | Integer in the signed 64-bit range | Required. Orders complete publications by this principal. |
+| `:expiry` | Integer in the signed 64-bit range | Proposed deadline in milliseconds since the Unix epoch. |
 | `:name` | String | Display name chosen by the principal. |
 | `:description` | String | A description the principal supplies about itself. |
 | `:nodes` | Vector of node keys | Nodes the principal claims to operate. An absent or empty vector advertises none. |
 | `:metadata` | Hash Map | Additional descriptive information. |
 
-Only `:timestamp` is required in this proposal. A newer record containing
-just that field withdraws all earlier published fields. A principal can add
-other named fields with arbitrary cell values. Conventions for services
-and links remain open.
+A principal can add other named fields with arbitrary cell values.
+Conventions for services and links remain open.
 
 Receivers check the signature, ownership, record structure and timestamp
 before merging. Consumers check the type and meaning of each field they
 use. A reader can ignore unknown fields. A relay that forwards the record
 must preserve the complete signed map, including fields it does not
 understand. Each node can decline to retain oversized or unwanted records.
+
+### Publication expiry
+
+An active principal SHOULD include a signed `:expiry` later than its
+`:timestamp` and renew before the deadline if it wants to remain
+discoverable. The principal chooses a lifetime that allows time for its
+next update to propagate. Renewal requires a new signed version with a
+later timestamp. Receiving or forwarding a copy never extends its lifetime.
+
+Select the winning version by `:timestamp` first. As in
+[CAD037](../037_kv_database/index.md), check expiry against the reader's
+clock. At or after `:expiry`, omit the publication from discovery and stop
+advertising it as current, even if no new message arrives. Never fall
+back to an older version. Expiry affects the publication only. The
+principal's identity and privately saved references survive.
+
+Each replacement SHOULD set its expiry at least as late as every earlier
+version it supersedes. This includes an immediate withdrawal, where the
+deadline indicates how long the tombstone should suppress earlier records.
+For example, if a record expires on Friday, a withdrawal issued on Tuesday
+can carry Friday's deadline. A reader that receives it stops displaying
+the record on Tuesday. A reader that misses it still drops the record on
+Friday. A principal willing to wait until Friday can simply stop renewing.
+
+Once all earlier versions have expired, a replica can forget the winning
+version without reviving those publications. A shorter replacement lifetime
+or an earlier record without an expiry defeats that guarantee. Whether
+every live publication must carry an expiry remains open. A node may
+always limit its own retention independently.
 
 ### DID owners
 
