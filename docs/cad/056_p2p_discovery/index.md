@@ -84,6 +84,51 @@ the intermediary has accepted the node or can currently reach it.
 
 ## Principal identity records
 
+### One signed publication per principal
+
+The principal chooses which information to publish together. A single
+signature covers the complete record, including its timestamp. A receiver
+MUST select one complete signed version. It MUST NOT combine fields from
+different versions and present the result as the principal's publication.
+
+For example, a principal changes its display name and removes its last
+advertised node in the same update. Combining the new name with the old
+node would produce a record the principal never signed. A reader that
+has yet to receive the update may still see the old name and node together.
+
+The signature covers any references in the record. A reference to a mutable
+path lets the target change independently. To commit to a particular version
+of external content, include its content hash in the signed record.
+
+### Withdrawal and tombstones
+
+A principal withdraws a field by omitting it from a newer signed record.
+Once a relay accepts the replacement, it MUST stop advertising the
+superseded version and MUST remove the withdrawn claims from discovery
+results derived from that publication. It SHOULD discard obsolete copies
+held solely for discovery.
+
+In the [proposed publication format](#principal-publications), a signed
+record containing only `:timestamp` is a **tombstone**. It withdraws the
+entire publication. A receiver keeps the tombstone in the owner's slot
+and can relay it to other replicas. Discovery results omit the withdrawn
+publication. The principal can publish again with a later timestamp.
+
+A node chooses how long to retain a tombstone. While retained it prevents
+an earlier record from winning the merge. Once the node discards the
+tombstone and forgets the version, a previously offline replica could
+reintroduce an older record. No fixed waiting period guarantees that
+every replica has seen the withdrawal. Simply deleting the local slot
+conveys no withdrawal to other nodes.
+
+Withdrawal changes what the principal publishes. It cannot erase copies
+already acquired by others. Older cells may remain accessible by hash
+in a serving store. Another principal's independently signed statements
+and a reader's private notes have their own owners. Revoking a signing
+key is a separate operation governed by [CAD038](../038_lattice_auth/index.md).
+
+### Current representation
+
 The owner of each `:id` slot is the subject of the record. A principal
 can publish a display name (`:name`, a String) and other information
 (`:metadata`, a Hash Map). Both fields are optional. Neither a name nor
@@ -151,6 +196,31 @@ peer can observe the paths a reader requests.
 
 The following paths are for review. Implementations cannot yet rely on
 them for interoperability.
+
+### Principal publications
+
+Each verifiable principal could publish one signed Hash Map with Keyword
+keys. Conventional fields sit directly alongside `:timestamp` in the
+signed map.
+
+| Field | Representation | Meaning |
+| --- | --- | --- |
+| `:timestamp` | Integer in the signed 64-bit range | Required. Orders complete publications by this principal. |
+| `:name` | String | Display name chosen by the principal. |
+| `:description` | String | A description the principal supplies about itself. |
+| `:nodes` | Vector of node keys | Nodes the principal claims to operate. An absent or empty vector advertises none. |
+| `:metadata` | Hash Map | Additional descriptive information. |
+
+Only `:timestamp` is required in this proposal. A newer record containing
+just that field withdraws all earlier published fields. A principal can add
+other named fields with arbitrary cell values. Conventions for services
+and links remain open.
+
+Receivers check the signature, ownership, record structure and timestamp
+before merging. Consumers check the type and meaning of each field they
+use. A reader can ignore unknown fields. A relay that forwards the record
+must preserve the complete signed map, including fields it does not
+understand. Each node can decline to retain oversized or unwanted records.
 
 ### DID owners
 
