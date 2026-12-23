@@ -44,6 +44,71 @@ Active time elapsed is calculated when a block is successfully executed in conse
 
 i.e. if the peer's total stake is 1% of the coin supply, it must submit a block at least once every ten minutes to maintain 100% active time. This mechanism is designed to ensure that peers must participate regularly and correctly in order to obtain full rewards.
 
+### Proposed reward formula
+
+> **Status: proposal.** This section is proposed for protocol version 1 and is not yet implemented. Current networks do not pay rewards from the reward pool: the pool accumulates. The values of `τ` and `T` are not yet fixed. When adopted, this section replaces the active time rule in "Reward pool distribution" above.
+
+When a block submitted by a peer is executed in consensus, the peer receives a reward from the reward pool:
+
+```
+reward = pool * e * τ * s / (T * (e * s + τ * S))
+```
+
+where:
+
+- `pool` is the balance of the reward pool when the block is executed
+- `e` is the active time elapsed: the difference between the timestamp of CVM state for this block and the last such timestamp for the same peer
+- `s` is the total stake of the peer
+- `S` is the total stake of all peers
+- `τ` is a time constant that sets how quickly a peer loses reward by waiting
+- `T` is the release period of the reward pool, which MUST be greater than `τ`
+
+The reward MUST be calculated in integer arithmetic and rounded down, so that every peer computes the same value.
+
+A peer that submits blocks frequently receives `pool * (s / S) * (e / T)`: its share of total stake, applied to a pool that is released over the period `T`. A peer that waits longer receives a smaller proportion of that amount, given by its reward efficiency:
+
+```
+efficiency = 1 / (1 + (s / S) * e / τ)
+```
+
+Efficiency falls smoothly as `e` grows. There is no fixed window and no point at which the reward stops. Efficiency depends on stake share multiplied by time, so a peer that holds a larger share of the stake must submit blocks more often to keep the same efficiency. A single reward never exceeds `pool * τ / T`, so the pool cannot be overdrawn.
+
+For example, with `τ` set to one hour:
+
+| Time since last block | 1% of total stake | 10% of total stake | 50% of total stake |
+| --- | --- | --- | --- |
+| 10 minutes | 99.8% | 98.4% | 92.3% |
+| 1 hour | 99.0% | 90.9% | 66.7% |
+| 1 day | 80.6% | 29.4% | 7.7% |
+| 1 week | 37.3% | 5.6% | 1.2% |
+
+#### Constant cost per block
+
+The calculation uses only the reward pool balance, the total stake, and the stake and timestamp of the peer that submitted the block. Its cost does not depend on the number of peers. To make this possible, the CVM state MUST hold the total stake of all peers as a single value, updated whenever the stake of any peer changes.
+
+#### Incentives
+
+Each block has a cost to the peer that submits it and to the network that processes it. The formula balances that cost against the reward, so that peers have a reason to participate regularly without submitting blocks only to claim rewards.
+
+Suppose a block costs a peer `c`, and the pool releases value at a rate `F = pool / T`. A peer that chooses the interval between its blocks to maximise reward less block cost behaves as follows:
+
+- Its best block rate is proportional to its share of stake, so peers with more stake submit a larger share of the blocks.
+- The total rate of blocks submitted for rewards across all peers is `sqrt(F / (τ * c)) - 1 / τ`. This does not depend on the number of peers or on how stake is divided between them, and it grows only with the square root of the value released.
+- Every peer reaches the same efficiency, `1 - sqrt(c / (F * τ))`.
+- If `F * τ` is less than `c`, no peer gains by submitting a block only for the reward. On a quiet network a peer can wait, at a small cost in efficiency, until it has transactions to submit.
+
+A longer `τ` reduces the number of blocks submitted for rewards.
+
+#### Stake changes
+
+A peer SHOULD NOT gain by changing its stake shortly before submitting a block. The proposed rule is that when the stake of a peer changes by a factor `k`, whether up or down, its active time elapsed is divided by `k` (taking `k` as greater than or equal to 1). A peer that doubles its stake keeps the reward it had accrued and gains nothing extra. A peer that halves its stake loses three quarters of it. Stable stakes are therefore rewarded.
+
+#### Open questions
+
+- The values of `τ` and `T`.
+- Whether the stake change rule applies to the total stake of a peer or only to the peer's own stake. Any account can change its delegated stake on a peer, so a rule based on total stake lets a third party reduce the active time of a peer.
+- How the active time elapsed is recorded. The existing peer timestamp is also used for stake decay, so the stake change rule needs a separate value.
+
 ### Staking split
 
 When rewards are given to a peer, they are divided as follows:
