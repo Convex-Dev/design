@@ -427,12 +427,14 @@ A component that addresses a value location as its JSON rendering shows it ([CAD
 
 CVM-native code that already uses canonical key types does not need resolution.
 
-### Concurrent Operation
+### Thread Safety
 
-A Lattice Node MUST remain consistent when it handles many operations at once:
-- Each update to published state MUST be atomic
-- Concurrent merges MUST give the same result as applying them one at a time in some order
-- Propagation MUST NOT interfere with local operations
+Lattice Nodes MUST be thread-safe:
+- Cursor operations MUST be atomic
+- Multiple concurrent merges MUST produce consistent results
+- Propagation MUST not interfere with local operations
+
+Implementations SHOULD use appropriate synchronisation primitives (atomic references, locks, etc.) for the target language/platform.
 
 ## Standard Lattice Types
 
