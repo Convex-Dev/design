@@ -113,7 +113,7 @@ There are also several predicates designed to work with numerical values:
 => true
 ```
 
-Where an equivalent IEEE764 function exists using double-precision floating point values, the CVM behaves the same as the IEEE754 standard.
+Where an equivalent IEEE754 function exists using double-precision floating point values, the CVM behaves the same as the IEEE754 standard.
 
 ## Numeric Comparison
 

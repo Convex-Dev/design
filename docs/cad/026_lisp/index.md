@@ -517,7 +517,7 @@ Functions can support multiple arities by specifying different combinations of p
   ([a] 
     (str "Hello " a))
   ([a b]
-    (str "Hello " a " and b)))
+    (str "Hello " a " and " b)))
     
 (greet "Bob")
 => "Hello Bob"
@@ -747,8 +747,8 @@ If multiple test expressions are required, the `cond` special form allows this, 
 (def a 13)
 
 (cond
-  (< a 10) "a is too small")
-  (> a 20) "a is too big")
+  (< a 10) "a is too small"
+  (> a 20) "a is too big"
   "a is just right")
 ```
 
@@ -1155,7 +1155,7 @@ You can use the `encoding` function to see the byte representation of any value.
 
 ```clojure
 (encoding 1)
-0x1101
+=> 0x1101
 
 (encoding true)
 => 0xb1

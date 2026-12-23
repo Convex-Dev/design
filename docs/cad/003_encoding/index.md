@@ -47,8 +47,8 @@ The Integer `19` is encoded as:
 
 A Vector containing the Integer 101, the String "Hello" and an empty Set is encoded as:
 - `0x80` tag for a Vector
-- `0x02` count of Vector elements
-- `0x1164` embedded encoding of the Integer 101
+- `0x03` count of Vector elements
+- `0x1165` embedded encoding of the Integer 101
 - `0x30` tag for a String
 - `0x05` length of String
 - `0x48656c6c6f` 5 bytes UTF-8 encoding of "Hello"

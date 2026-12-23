@@ -51,9 +51,9 @@ Important fields:
 - `cps` = Consensus points (including ordering length)
 - `ts` = Timestamp (at which Ordering validated by peer)
 
-### Consenus Events
+### Consensus Events
 
-Events related to consenus update
+Events related to consensus update
 
 ### Peer status change
 
@@ -115,7 +115,7 @@ The NOP consumer ignores events, and produces no output.
 
 It has the advantage of near-zero overhead for Peer operators.
 
-The NOP Consumer is the default, unless come other Consumer is specifcied.
+The NOP Consumer is the default, unless some other Consumer is specified.
 
 ## Other considerations
 
