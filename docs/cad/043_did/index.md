@@ -93,7 +93,13 @@ Per the [did:web method specification](https://w3c-ccg.github.io/did-method-web/
 
 #### Lattice nodes
 
-A DID can name a lattice node ([CAD036](../036_lattice_node/index.md)). Its document gives the node's key and may give where to reach it:
+A DID can name a [lattice node](../036_lattice_node/index.md). A node can
+also serve principals with DIDs of their own. A node's DID document need
+not list those principals. Resolving the node's DID establishes no authority
+to act for them.
+
+When a DID names a node, its document identifies eligible authentication
+keys and can supply endpoints.
 
 - **Node key**: the Ed25519 key of a verification method in this document, embedded in `authentication` or referenced from it, whose `controller` is the DID, of type `Multikey`, `Ed25519VerificationKey2020`, `JsonWebKey` or `JsonWebKey2020`. Several keys may qualify, as during a rotation. A node is admitted only once it proves one of them by the lattice challenge. `alsoKnownAs` is not used.
 - **Endpoints**: the `serviceEndpoint` URLs of services whose `type` is, or includes, `ConvexLatticeNode`. Each is a transport URI of the node, such as `tls://host:port` or `tcp://host:port`, and they are alternatives. Map values and transports a client does not support are skipped. With no such service, the node is located by its key, through the node records a client holds.

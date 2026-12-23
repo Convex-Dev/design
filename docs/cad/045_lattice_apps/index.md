@@ -102,12 +102,17 @@ removed.
 
 ### Interest
 
-A node chooses the regions it is interested in: those its applications serve.
-It merges, retains and propagates those regions, and need not hold or propagate
-any other. A node MAY also relay regions that none of its applications serve, as
-a service it chooses to offer. A relay has no merge rule for data it does not
-understand, so it decides how to combine versions, for example by keeping what it
-already holds.
+A node's **interest** describes the state it wants, which may be a whole
+region or selected paths within it. A pull requests a value once. Where
+supported, a subscription requests continuing updates. An observer can
+watch changes to locally held state without requesting any network traffic.
+None of these choices grants permission to read or publish the data.
+
+A node chooses which regions its applications serve and which values to
+merge, retain and propagate. A node MAY also relay regions that none of its
+applications serve. A relay that lacks a region's merge rule can choose which
+versions to keep or forward. Forwarding a value makes no claim that it passed
+the region's validation. The receiving application still applies its own rules.
 
 Dropping a region is the node's decision, never an effect of publication, which
 preserves every other path (rule 3 above). One application therefore cannot
@@ -127,6 +132,12 @@ A value received from another node is delivered to the component for its path.
 ### Signed data
 
 Signed data is authored and merged under the ownership rules of CAD038.
+
+One application can manage components for many owners. For example, a
+service can sign for two agents under separate DIDs and retain a third
+agent's signed data without a signer for that agent. Each component checks
+the authority for its owner independently of the identity, if any, of the
+[node](../036_lattice_node/index.md) hosting or delivering the data.
 
 **Owners and signers.** In an owner partition the map key identifies the owner
 (a public key, address or DID) and the key in the envelope identifies the signer.

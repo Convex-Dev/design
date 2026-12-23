@@ -2,9 +2,10 @@
 
 ## Overview
 
-A Lattice Node is a networked server that participates in Data Lattice replication. Unlike full Convex Peers that implement Convergent Proof of Stake consensus for global state, Lattice Nodes focus exclusively on CRDT-based synchronisation of lattice values across a distributed network.
-
-Lattice Nodes enable decentralised applications to share and replicate data without blockchain consensus overhead, while still benefiting from content-addressable storage, Merkle verification, and automatic conflict resolution through lattice merge semantics.
+A **lattice node** is an active participant that stewards a Data Lattice root.
+Its host holds the published state. Its applications decide how to edit and
+merge that state. The node can operate locally or exchange selected data with
+other nodes. Participation in Convex consensus is a separate role.
 
 ## Scope
 
@@ -33,6 +34,25 @@ Lattice Nodes provide this infrastructure as a lightweight alternative to full b
 - Off-chain data for hybrid dApps
 
 ## Specification
+
+### Nodes and identities
+
+A node may operate without disclosing an identity of its own. One or more
+[DIDs](../043_did/index.md) may name it. A particular operation, such as
+publishing a signed node record, can require a key. Even without a public DID,
+reuse of a key or endpoint can link interactions.
+
+One node can serve many principals, including users, organisations and agents.
+A principal can use several nodes. Hosting a principal's data, providing a
+service to it or relaying its messages confers no authority to act for it.
+An application acting for a principal needs authority for the particular
+operation. [CAD038](../038_lattice_auth/index.md) governs signed state.
+
+An **endpoint** describes where to try a transport. A **connection** is a live
+communication channel. A **route** is a way to reach a destination, directly
+or through intermediaries. A node can have several endpoints or advertise
+none. For example, an outbound-only node can receive messages over a
+connection it opened.
 
 ### Node Architecture
 
@@ -117,8 +137,8 @@ The service running the node configures its groups; the generic node host SHOULD
 NOT create or infer a default group. A node with no groups is a valid local
 store-backed lattice host. Attaching a group to a node gives it only the merge
 destination: the group SHOULD take its transport identity, filters and peer policy
-from its own configuration, not inherit them from the node. A group's key proves
-its identity in challenge and response and signs nothing else. A group MUST NOT
+from its own configuration, not inherit them from the node. A group uses its
+transport signer only for challenges and responses. A group MUST NOT
 sign lattice data: signing belongs to the applications' own signers
 ([CAD045](/docs/cad/lattice_apps)).
 
@@ -469,6 +489,11 @@ The root lattice is a Keyed Lattice of regions. [CAD053](/docs/cad/lattice_regio
 ## Security Considerations
 
 ### Foreign Value Validation
+
+Every incoming message is untrusted, including on an authenticated route.
+A compromised node can answer a challenge correctly. Route admission can
+affect which requests the node will handle, but never exempts a message
+from protocol checks or a value from application validation.
 
 The receiving merge MUST itself reject invalid received values (see [Lattice (Merge)](#lattice-merge)). This protects against:
 - Malformed data injection
