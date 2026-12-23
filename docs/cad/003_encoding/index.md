@@ -366,7 +366,7 @@ Every String encoding starts with the tag byte and a VLQ-encoded length.
 
 Encoding then depends on the String length `n`.
 - If 4096 characters or less, the UTF-8 bytes of the String are encoded directly (`n` bytes total)
-- If more than 4096 bytes, the String is broken up into a tree of child Blobs, where each child except the last is the maximum sized child possible for a child string (1024, 16384, 262144 etc.), and the last child contains all remaining characters. Up to 16 children are allowed before the tree must grow to the next level.
+- If more than 4096 bytes, the String is broken up into a tree of child Blobs, where each child except the last is the maximum sized child possible for a child string (4096, 65536, 1048576 etc.), and the last child contains all remaining characters. Up to 16 children are allowed before the tree must grow to the next level.
 
 Because child strings are likely to be non-embedded (because of encoding size) they will usually be replaced with Refs (33 bytes length). Thus a typical large String will have a top level cell encoding of a few hundred bytes, allowing for a few child Refs and a (perhaps embedded) final child. 
 

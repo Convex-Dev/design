@@ -54,7 +54,7 @@ At the start of Block Preparation, the Timestamp of the Block is examined. If an
 
 As the next step of Block Preparation, the CVM examines the Schedule data structure in the State, and identifies if any transactions are scheduled to be executed before or at the State Timestamp. 
 
-If any scheduled transactions exist, then the CVM selects a number of transaction up to the defined constant `MAX_SCHEDULED_TRANSACTIONS_PER_BLOCK` (in scheduled order, i.e. the earliest scheduled transactions are prioritised). The reason for this maximum limit is to prevent an excessive number of transactions scheduled at the same time from holding up progress on transactions in the current Blocks being processed (TODO: needs revisiting)
+If any scheduled transactions exist, then the CVM selects a number of transaction up to 100 (in scheduled order, i.e. the earliest scheduled transactions are prioritised). The reason for this maximum limit is to prevent an excessive number of transactions scheduled at the same time from holding up progress on transactions in the current Blocks being processed (TODO: needs revisiting)
 
 For each selected scheduled transaction, the CVM executes the scheduled transaction as if it had been submitted at the beginning of the Block, with the following minor modifications:
 
@@ -291,7 +291,7 @@ Gets the current environment map for the executing Account. The environment is a
 
 #### `0x13 - *parent*`
 
-Gets the parent Address for the currently executing Account. The parent is the Account from which this Account was created, if applicable.
+Gets the parent Address for the currently executing Account. The parent is the Account used to resolve symbols that this Account does not define, or `nil` if none is set.
 
 #### `0x14 - *nop*`
 

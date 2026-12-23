@@ -82,7 +82,7 @@ Giving an initial memory price of approx. 1 Convex Gold / KB
 
 ### Pool Growth
 
-The memory trading Pool is automated to grow at a fixed rate (currently 1mb per day).
+The memory trading Pool is automated to grow by 40,000 bytes each time the State timestamp passes a whole UTC hour.
 
 This is for the following reasons:
 
