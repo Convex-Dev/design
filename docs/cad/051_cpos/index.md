@@ -83,7 +83,7 @@ There is deliberately **no forward validity bound**: "too far in the future" is 
 
 The policy has two composable stages:
 
-**Stage (i) — confirmation clamp (safety).** After computing its consensus points in belief merge, a peer clamps each level's point so it never exceeds the longest Block prefix whose timestamps all lie within its **horizon** — wall clock plus a small skew allowance (**30 seconds**) — floored at the current point so nothing is ever retracted. The clamp is monotone, minimal and purely local; the horizon is simply the first out-of-window Block scanned from the front, with no assumption that Blocks are timestamp-sorted.
+**Stage (i) — confirmation clamp (safety).** After computing its consensus points in belief merge, a peer clamps each level's point so it never exceeds the longest Block prefix whose timestamps all lie within its **horizon** — its own wall clock, plus any skew allowance it chooses to apply — floored at the current point so nothing is ever retracted. The clamp is monotone, minimal and purely local; the horizon is simply the first out-of-window Block scanned from the front, with no assumption that Blocks are timestamp-sorted. Peers SHOULD apply no skew allowance: a peer may be generous with clock skew if it chooses, but with a strict peer a Block dated ahead of its clock waits until that clock reaches the Block's timestamp, so a proposer gains nothing by dating Blocks ahead. Peers SHOULD consider penalising or deprioritising other peers that show apparent clock skew.
 
 Since each confirmation level requires ≥ 2/3 effective stake at the level below and execution happens only at finality, an honest supermajority that clamps guarantees that **a future-dated Block cannot be finalised — hence cannot execute, hence cannot advance the consensus clock — before real time reaches its timestamp**, regardless of proposer. Safety rests only on the standard honest-supermajority assumption.
 
@@ -93,7 +93,7 @@ The accepted cost of stage (i) alone is a **bounded liveness wedge under active 
 
 The two stages compose: with the wedge gone, the clamp confirms up to the first *remaining* future Block, which now sits behind the demoted in-horizon Blocks. Given ordering `[F, N]` with `F` far-future, stage (ii) reorders to `[N, F]`; stage (i) then finalises `N` and holds `F`.
 
-Note the intentional asymmetry with the backdate bound: backward is state-relative, deterministic, and lenient (15 minutes — a validity rule); forward is wall-clock-relative, tight (seconds — generous for clock-disciplined peers), and policy. They answer different questions and live on opposite sides of the determinism boundary. A hard deterministic forward backstop (reject Blocks dated beyond state time plus a large constant) was considered and rejected: it reintroduces the determinism hazard for zero gain, since the clamp already prevents early execution.
+Note the intentional asymmetry with the backdate bound: backward is state-relative, deterministic, and lenient (15 minutes — a validity rule); forward is wall-clock-relative, strict (peers SHOULD apply no allowance), and policy. They answer different questions and live on opposite sides of the determinism boundary. A hard deterministic forward backstop (reject Blocks dated beyond state time plus a large constant) was considered and rejected: it reintroduces the determinism hazard for zero gain, since the clamp already prevents early execution.
 
 ## Security considerations
 
@@ -134,7 +134,7 @@ Current values of the consensus parameters referenced above (release constants o
 | Stake decay floor | 0.1% |
 | Minimum effective stake for Block production | 1000 Convex Coins |
 | Block backdate bound (validity) | 15 minutes |
-| Block forward horizon (confirmation policy) | 30 seconds |
+| Block forward horizon (confirmation policy) | Peer's own clock; no skew allowance recommended |
 | Proposal-switching patience | 100 ms |
 
 ## Testing principles
