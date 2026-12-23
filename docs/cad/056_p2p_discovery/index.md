@@ -5,10 +5,9 @@ sidebar_position: 56
 # CAD056: Peer-to-peer discovery
 
 **Draft for review.** The reference implementation exchanges node records and
-direct-key identity records. Whether discovery needs a shared identity
-region [remains open](#shared-identity-records-or-local-lookup). The
-extensions for DID owners and published directories are proposals. This
-draft allocates no new root region and introduces no network messages.
+direct-key identity records. The extensions for principal publications,
+DID owners and published directories are proposals. This draft allocates
+no new root region and introduces no network messages.
 
 ## Scope
 
@@ -86,6 +85,15 @@ the intermediary has accepted the node or can currently reach it.
 
 ### One signed publication per principal
 
+Publishing in `:id` addresses the world. Any recipient MAY redistribute
+the complete current signed publication, including a tombstone, to anyone.
+There is no per-reader permission check. Each node chooses which public
+records to retain and relay. A principal can participate without publishing
+anything in `:id`.
+
+Private contacts, personal labels and cached resolution results belong
+outside `:id`. Publishing a reference does not grant access to its target.
+
 The principal chooses which information to publish together. A single
 signature covers the complete record, including its timestamp. A receiver
 MUST select one complete signed version. It MUST NOT combine fields from
@@ -113,6 +121,18 @@ record containing only `:timestamp` is a **tombstone**. It withdraws the
 entire publication. A receiver keeps the tombstone in the owner's slot
 and can relay it to other replicas. Discovery results omit the withdrawn
 publication. The principal can publish again with a later timestamp.
+
+When a peer offers an otherwise valid publication older than the tombstone
+held for the same principal, the receiver SHOULD push the signed tombstone
+back to that peer. This helps a returning peer stop spreading a withdrawn
+publication even when the receiver's state has not changed.
+
+Use a separate optimistic [CAD036](../036_lattice_node/index.md) value
+push at the principal's slot. Forward the original signed tombstone
+unchanged. The peer applies the usual validation and merge rules. The
+sender SHOULD limit repeated pushes to the same peer and may skip the
+push if the route is unavailable or congested. Equal timestamps do not
+trigger this recommendation.
 
 A node chooses how long to retain a tombstone. While retained it prevents
 an earlier record from winning the merge. Once the node discards the
@@ -159,7 +179,7 @@ example, two nodes that only know the same hub can learn of principals
 whose public identity records the hub relays.
 
 One option for `:id` is best-effort discovery by sampling. On a small network
-each node could keep all eligible public records. As the population
+each node could keep all valid records. As the population
 grows, each node could retain a different bounded sample of principals
 and pass on their signed records. Randomness would affect which principals
 a node encounters. The signature checks and version ordering for a given
@@ -167,17 +187,14 @@ principal would stay the same. Absence from a sample says nothing about
 existence, availability or withdrawal.
 
 A privately saved reference to a principal would survive eviction of its
-public record. Saving a principal would give no permission
-to advertise that relationship. Only records deliberately published for
-redistribution would be eligible for sampling. Whether this use warrants
-a shared region remains open.
+public record. The reader's choice to save that reference remains private.
 
 ## Replication
 
 A node can start with one reachable seed. It can send its own signed
 advertisement, query the seed's published `:p2p` region and learn other
-nodes from the response. Any node can serve retained records subject to
-its disclosure policy. A seed has no special authority over those records.
+nodes from the response. Any node can serve the public records it retains.
+A seed has no special authority over those records.
 
 On a small network a node MAY retain and exchange every valid public
 discovery record within its resource limits. A node MAY instead request
