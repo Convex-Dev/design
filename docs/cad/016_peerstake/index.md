@@ -101,7 +101,7 @@ A longer `τ` reduces the number of blocks submitted for rewards.
 
 #### Stake changes
 
-A peer SHOULD NOT gain by changing its stake shortly before submitting a block. The proposed rule is that when the stake of a peer changes by a factor `k`, whether up or down, its active time elapsed is divided by `k` (taking `k` as greater than or equal to 1). A peer that doubles its stake keeps the reward it had accrued and gains nothing extra. A peer that halves its stake loses three quarters of it. Stable stakes are therefore rewarded.
+A peer SHOULD NOT gain by changing its stake shortly before submitting a block. The proposed rule is that when the stake of a peer changes by a factor `f`, whether up or down, its active time elapsed is divided by `f` (taking `f` as greater than or equal to 1). A peer that doubles its stake keeps the reward it had accrued and gains nothing extra. A peer that halves its stake loses three quarters of it. Stable stakes are therefore rewarded.
 
 #### Reward stake
 
