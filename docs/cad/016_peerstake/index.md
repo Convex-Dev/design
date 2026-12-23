@@ -46,7 +46,7 @@ i.e. if the peer's total stake is 1% of the coin supply, it must submit a block 
 
 ### Proposed reward formula
 
-> **Status: proposal.** This section is proposed for protocol version 1 and is not yet implemented. Current networks do not pay rewards from the reward pool: the pool accumulates. The values of `τ` and `T` are not yet fixed. When adopted, this section replaces the active time rule in "Reward pool distribution" above.
+> **Status: proposal.** This section is proposed for protocol version 1 and is not yet implemented. Current networks do not pay rewards from the reward pool: the pool accumulates. The values of `τ`, `T` and `k` are not yet fixed. When adopted, this section replaces the active time rule in "Reward pool distribution" above and the division of rewards in "Staking split" below.
 
 When a block submitted by a peer is executed in consensus, the peer receives a reward from the reward pool:
 
@@ -58,14 +58,14 @@ where:
 
 - `pool` is the balance of the reward pool when the block is executed
 - `e` is the active time elapsed: the difference between the timestamp of CVM state for this block and the last such timestamp for the same peer
-- `s` is the total stake of the peer
-- `S` is the total stake of all peers
+- `s` is the reward stake of the peer, defined under "Reward stake" below
+- `S` is the total reward stake of all peers
 - `τ` is a time constant that sets how quickly a peer loses reward by waiting
 - `T` is the release period of the reward pool, which MUST be greater than `τ`
 
 The reward MUST be calculated in integer arithmetic and rounded down, so that every peer computes the same value.
 
-A peer that submits blocks frequently receives `pool * (s / S) * (e / T)`: its share of total stake, applied to a pool that is released over the period `T`. A peer that waits longer receives a smaller proportion of that amount, given by its reward efficiency:
+A peer that submits blocks frequently receives `pool * (s / S) * (e / T)`: its share of total reward stake, applied to a pool that is released over the period `T`. A peer that waits longer receives a smaller proportion of that amount, given by its reward efficiency:
 
 ```
 efficiency = 1 / (1 + (s / S) * e / τ)
@@ -75,7 +75,7 @@ Efficiency falls smoothly as `e` grows. There is no fixed window and no point at
 
 For example, with `τ` set to one hour:
 
-| Time since last block | 1% of total stake | 10% of total stake | 50% of total stake |
+| Time since last block | 1% of total reward stake | 10% | 50% |
 | --- | --- | --- | --- |
 | 10 minutes | 99.8% | 98.4% | 92.3% |
 | 1 hour | 99.0% | 90.9% | 66.7% |
@@ -84,7 +84,7 @@ For example, with `τ` set to one hour:
 
 #### Constant cost per block
 
-The calculation uses only the reward pool balance, the total stake, and the stake and timestamp of the peer that submitted the block. Its cost does not depend on the number of peers. To make this possible, the CVM state MUST hold the total stake of all peers as a single value, updated whenever the stake of any peer changes.
+The calculation uses only the reward pool balance, the total reward stake, and the reward stake and timestamp of the peer that submitted the block. Its cost does not depend on the number of peers. To make this possible, the CVM state MUST hold the total reward stake of all peers as a single value, updated whenever the stake of any peer changes.
 
 #### Incentives
 
@@ -103,9 +103,38 @@ A longer `τ` reduces the number of blocks submitted for rewards.
 
 A peer SHOULD NOT gain by changing its stake shortly before submitting a block. The proposed rule is that when the stake of a peer changes by a factor `k`, whether up or down, its active time elapsed is divided by `k` (taking `k` as greater than or equal to 1). A peer that doubles its stake keeps the reward it had accrued and gains nothing extra. A peer that halves its stake loses three quarters of it. Stable stakes are therefore rewarded.
 
+#### Reward stake
+
+Rewards are calculated on reward stake, which gives full weight to the stake a peer places on itself and a decreasing weight to delegated stake as it accumulates. For a peer with its own stake `P` and delegated stake `D`:
+
+```
+delegated reward stake = D * k * P / (D + k * P)
+reward stake           = P + delegated reward stake
+```
+
+where `k` is a constant. The first unit of delegated stake counts in full. Each further unit counts for less, and the delegated reward stake never exceeds `k` times the stake of the peer itself. For example, with `k` set to 10:
+
+| Delegated stake relative to the peer's own stake | Weight of each unit of delegated stake |
+| --- | --- |
+| Equal | 0.91 |
+| 5 times | 0.67 |
+| 10 times | 0.50 |
+| 50 times | 0.17 |
+| 100 times | 0.09 |
+
+The reward stake of a peer is the value `s` in the reward formula. Each reward is divided in the same proportions: the peer receives `P / s` of it, and the delegated stakers share the remainder according to their relative stake.
+
+This has three intended effects:
+
+- A peer operator earns more by staking on the peer than by delegating the same coins to it, so a peer cannot hold a token stake of its own and rely on delegated stake for its rewards.
+- A delegated staker earns more on a well run peer with little delegated stake than on one that already has a large amount, which spreads delegated stake across peers.
+- A holder of a large stake eventually earns more by operating a peer than by adding further delegated stake to an existing one.
+
+Reward stake applies to rewards only. Stake weight in consensus is unchanged: it remains the effective stake defined in [CAD051](../051_cpos/index.md), in which delegated stake counts in full.
+
 #### Open questions
 
-- The values of `τ` and `T`.
+- The values of `τ`, `T` and `k`.
 - Whether the stake change rule applies to the total stake of a peer or only to the peer's own stake. Any account can change its delegated stake on a peer, so a rule based on total stake lets a third party reduce the active time of a peer.
 - How the active time elapsed is recorded. The existing peer timestamp is also used for stake decay, so the stake change rule needs a separate value.
 
