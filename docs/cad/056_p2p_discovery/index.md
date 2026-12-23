@@ -5,9 +5,10 @@ sidebar_position: 56
 # CAD056: Peer-to-peer discovery
 
 **Draft for review.** The reference implementation exchanges node records and
-direct-key identity records. The extensions for DID owners and published
-directories are proposals. This draft allocates no new root region and
-introduces no network messages.
+direct-key identity records. Whether discovery needs a shared identity
+region [remains open](#shared-identity-records-or-local-lookup). The
+extensions for DID owners and published directories are proposals. This
+draft allocates no new root region and introduces no network messages.
 
 ## Scope
 
@@ -17,15 +18,17 @@ The reader verifies the original statement independently of the route by
 which it arrived. A reader can have a route without a record, or a record
 without a route.
 
-[CAD053](../053_lattice_regions/index.md) allocates the regions. Their
-separation lets a node exchange routing information without collecting
-identity claims, and lets a principal change its claims independently of
-any node's network configuration.
+[CAD053](../053_lattice_regions/index.md) allocates separate regions for
+principals and network discovery. A **principal** is an entity, such as a
+person, organisation or agent, on whose behalf actions are taken. Its
+identity record belongs to the principal and can exist independently of
+any node advertisement. A node can serve many principals and may also
+have an identity of its own.
 
 | Path | Statement | Authority |
 | --- | --- | --- |
 | `[:p2p :nodes N]` | How to try reaching node N | Node key N |
-| `[:id K]` | Which nodes identity K claims to operate | Identity key K |
+| `[:id K]` | What the principal identified by K publishes about itself | Principal's key K |
 | `[:local N :p2p]` | Which peers N wants to remember and what N has observed | Local node N |
 
 The first two paths hold independent signed records. The third is a service
@@ -79,17 +82,50 @@ Only advertise endpoints intended for public use. A receiver MAY ignore
 unsupported transports. Naming a point of presence does not establish that
 the intermediary has accepted the node or can currently reach it.
 
-## Identity records
+## Principal identity records
 
-An identity record contains `:timestamp` and `:nodes`, a Vector of node
-keys which the signer claims to operate. The Vector may be empty. Optional
-fields are `:name`, a display String, and `:metadata`, a Hash Map.
-Neither a name nor a metadata alias proves control of another identifier.
+The owner of each `:id` slot is the subject of the record. A principal
+can publish a display name (`:name`, a String) and other information
+(`:metadata`, a Hash Map). Both fields are optional. Neither a name nor
+a metadata alias proves control of another identifier.
+
+The current format also carries `:timestamp` and `:nodes`. The latter is
+a Vector of keys of nodes the principal claims to operate. An empty Vector
+means the principal advertises no nodes. A reader MUST NOT infer a node
+association from the principal's key alone. Changing or withdrawing all
+node associations leaves the principal's identity intact.
 
 Several identities can name the same node. Looking up the identities that
 name a node can only report the claims a reader has retained. The result
 may omit principals the node serves and include claims the node disputes.
 Acting on a principal's behalf requires separate authority.
+
+### Shared identity records or local lookup
+
+Node discovery can work using `[:p2p :nodes]` alone. A reader that already
+knows a principal's identifier can save it privately and cache information
+from the relevant DID resolver or application. A local label expresses the
+reader's choice. Cached statements retain their original provenance and
+may need refreshing, especially after a key change.
+
+Discovery of an unknown principal needs a first reference. It could come
+from a directory, an explicit introduction or a shared `:id` region. For
+example, two nodes that only know the same hub can learn of principals
+whose public identity records the hub relays.
+
+One option for `:id` is best-effort discovery by sampling. On a small network
+each node could keep all eligible public records. As the population
+grows, each node could retain a different bounded sample of principals
+and pass on their signed records. Randomness would affect which principals
+a node encounters. The signature checks and version ordering for a given
+principal would stay the same. Absence from a sample says nothing about
+existence, availability or withdrawal.
+
+A privately saved reference to a principal would survive eviction of its
+public record. Saving a principal would give no permission
+to advertise that relationship. Only records deliberately published for
+redistribution would be eligible for sampling. Whether this use warrants
+a shared region remains open.
 
 ## Replication
 
@@ -118,8 +154,9 @@ them for interoperability.
 
 ### DID owners
 
-The proposed extension keeps direct-key paths usable. A DID owner would
-authorise a signer under [CAD043](../043_did/index.md) and CAD038 using
+If the shared region is retained, it could support both direct keys and
+DIDs as owners. A receiver would check a DID owner's signing authority
+under [CAD043](../043_did/index.md) and CAD038 using
 locally available, authenticated authority information. An unresolved
 owner cannot be verified.
 

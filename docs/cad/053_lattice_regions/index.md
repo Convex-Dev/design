@@ -60,7 +60,7 @@ A node MAY host any subset of allocated regions. Its root composes those regions
 | `:queue` | Queue | Owner Lattice of topics of partitioned, append-only streams | [CAD040](/docs/cad/lattice_queue) | Standard; its structure is still being refined |
 | `:p2p` | P2P | Node registry with one signed advertisement per node key | [CAD056](../056_p2p_discovery/index.md) (draft) and the `convex-p2p` reference implementation | Allocated |
 | `:local` | Local | Application state that is not meant to be shared, written and managed by one application instance; it may be replicated, for example for backup | [CAD024](/docs/cad/data_lattice) | Standard |
-| `:id` | Identity | Owner Lattice of signed identity claims about nodes | [CAD056](../056_p2p_discovery/index.md) (draft) and the `convex-p2p` reference implementation | Allocated |
+| `:id` | Identity | Owner Lattice of principals' signed identity records | [CAD056](../056_p2p_discovery/index.md) (draft) and the `convex-p2p` reference implementation | Allocated |
 | `:kad` | Kademlia | Reserved for peer routing: each node's own signed routing view under its node key, shareable with others; format and merge not decided | `convex-p2p` reference implementation | Reserved |
 | `:social` | Social | Owner Lattice of per-user social state: feeds, profiles, follows | `convex-social` reference implementation; used as the running example in [CAD045](/docs/cad/lattice_apps) | Allocated; a specification is to be written |
 | `:app` | Applications | Keyed Lattice of application lattices, keyed by application name | [CAD045](/docs/cad/lattice_apps) | Standard |
