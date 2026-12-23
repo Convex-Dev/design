@@ -199,7 +199,7 @@ These prefixes and paths are shorthand for Lists:
 | `foo/bar` | `(lookup foo bar)` |
 | `#13/bar` | `(lookup #13 bar)` |
 
-In a path, each `/` and the name after it directly follow the part before. A longer path nests from the left: `foo/bar/baz` produces `(lookup (lookup foo bar) baz)`.
+A longer path nests from the left: `foo/bar/baz` produces `(lookup (lookup foo bar) baz)`.
 
 ### Syntax Objects
 
