@@ -250,7 +250,7 @@ The reader supports **tagged values** where custom tags indicate how a value sho
          :value {:origin #12,:sequence 5,:command 1}}
 ```
 
-`Index`, `Result` and `Signed` are the only defined tags. Any other tag is an error.
+`Index`, `Result` and `Signed` are the tags defined at present. Tags allow the format to be extended in future, so a Reader ignores a tag that it does not recognise and reads the value after it as normal: `#foo 1` is read as `1`.
 
 This is mostly useful for CVM types such as records which do not have a direct data structure representation. In the future, this may be extended to allow more custom types.
 
@@ -306,7 +306,6 @@ public class ReaderExample {
 
 Some behaviour may not be expected from the format alone:
 
-- An undefined tag is currently ignored rather than reported as an error, so `#foo 1` is read as `1`.
 - If a Map repeats a key, the last value is used.
 - Metadata that is not a Map or Keyword is treated in the same way as a Symbol, so `^"text" foo` has the metadata `{:tag "text"}`.
 - `Reader.read` and `Reader.readAll` allow whitespace before the `/` in a path, so `foo /bar` is read as `(lookup foo bar)`. `Reader.readOne` ends the form at the whitespace.
