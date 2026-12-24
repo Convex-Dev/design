@@ -78,8 +78,20 @@ publish a DID or enumerate the principals it serves.
 | `:version` | Optional String identifying the software version. |
 
 Only advertise endpoints intended for public use. A receiver MAY ignore
-unsupported transports. Naming a point of presence does not establish that
-the intermediary has accepted the node or can currently reach it.
+unsupported transports.
+
+### Points of presence
+
+A point of presence (PoP) is an optional hint about where to try making
+contact. A node can name a hub to help senders find a route quickly.
+Senders MAY use a direct connection or another route they discover, even
+if the node lists PoPs. An empty list says nothing about reachability.
+
+The node signs the hint. The hub independently advertises any willingness
+to relay. A PoP declaration makes no promise that the hub can reach the
+node, will forward a message or will deliver it. A sender can use an
+untrusted intermediary. Each party MUST verify the other party's claims
+and messages independently of the route used.
 
 ## Principal identity records
 
@@ -217,14 +229,14 @@ them for interoperability.
 
 ### Contact points and node operators
 
-Three independent statements can help a reader contact a principal.
-Each belongs in the record of the party making it.
+Each statement belongs in the record of the party making it.
 
 | Statement | Who signs it | What a reader learns |
 | --- | --- | --- |
-| Contact principal P through node N | P, in its identity publication | P designates N as a point of presence for P. A shared venue can serve many principals. |
+| Try contacting P through H | P, in its identity publication | H is an optional point of presence for P. |
+| N may receive messages for P | P, in its identity publication | P permits N to read messages on P's behalf. A shared venue can serve many principals. |
 | Node N declares O as an operator | N, in its node record | N names O as an operator. O may independently confirm that role. |
-| Try reaching node N through relay H | N, in its existing `:pops` field | H is a possible intermediary on the way to N. |
+| Try reaching node N through H | N, in its existing `:pops` field | H is a possible intermediary on the way to N. |
 
 P can change venues without an update from either venue. N can change
 relay without an update from P. N can also change its declared operators
@@ -233,16 +245,14 @@ or authorises N to sign for P.
 
 #### Delivery and receipt
 
-P can designate a contact node for either or both of two roles.
+A principal's [point of presence](#points-of-presence) would have the same
+meaning as a node's. A community hub could help establish contact without
+ever handling the message. If it also offers relay service, it could help
+with best-effort delivery. Neither role permits it to read the content.
 
-* **Delivery** means a sender may try this node to pass a message on to P.
-  A community hub can carry encrypted content on a best-effort basis.
-  The sender must keep the content confidential from a delivery-only node,
-  even when that node is the only one online.
-* **Receipt** means P designates this node as a recipient that may read
-  messages on P's behalf. For example, an employee may designate a
-  company venue for receipt. The sender can still restrict a particular
-  message to P alone.
+Receipt requires a separate designation by P. For example, an employee
+may authorise a company venue to read messages on their behalf. The sender
+can still restrict a particular message to the employee alone.
 
 A private point message addressed to N can be read by N. If N only
 provides delivery, protect the content for P or an authorised recipient
@@ -254,7 +264,7 @@ A handoff to a hub gives no evidence that P received the message. The
 receipt role describes permission to read, without implying an
 acknowledgement or authority to act for P.
 
-The fields for these roles and for node operators remain open. Readers
+The fields for principal PoPs, receipt and node operators remain open. Readers
 cannot assume that the current `:nodes` list designates recipients or
 establishes who operates a node.
 
