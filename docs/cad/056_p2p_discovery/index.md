@@ -156,10 +156,10 @@ can publish a display name (`:name`, a String) and other information
 a metadata alias proves control of another identifier.
 
 The current format also carries `:timestamp` and `:nodes`. The latter is
-a Vector of keys of nodes the principal claims to operate. An empty Vector
-means the principal advertises no nodes. A reader MUST NOT infer a node
-association from the principal's key alone. Changing or withdrawing all
-node associations leaves the principal's identity intact.
+a Vector of node keys named by the principal. An empty Vector means the
+principal lists no nodes. A reader MUST NOT infer a node association
+from the principal's key alone. Changing or withdrawing all node
+associations leaves the principal's identity intact.
 
 Several identities can name the same node. Looking up the identities that
 name a node can only report the claims a reader has retained. The result
@@ -215,6 +215,28 @@ peer can observe the paths a reader requests.
 The following paths are for review. Implementations cannot yet rely on
 them for interoperability.
 
+### Contact points and node operators
+
+Three independent statements can help a reader contact a principal.
+Each belongs in the record of the party making it.
+
+| Statement | Who signs it | What a reader learns |
+| --- | --- | --- |
+| Contact principal P through node N | P, in its identity publication | P designates N as a point of presence for P. A shared venue can serve many principals. |
+| Node N declares O as an operator | N, in its node record | N names O as an operator. O may independently confirm that role. |
+| Try reaching node N through relay H | N, in its existing `:pops` field | H is a possible intermediary on the way to N. |
+
+P can change venues without an update from either venue. N can change
+relay without an update from P. N can also change its declared operators
+without changing whom it serves. None of these statements grants access
+or authorises N to sign for P.
+
+A private point message addressed to N can be read by N. A sender who
+wants only P to read the content needs protection addressed to P as well.
+The fields for principal contact points and node operators remain open.
+Readers cannot assume that the current `:nodes` list designates recipients
+or establishes who operates a node.
+
 ### Principal publications
 
 Each verifiable principal could publish one signed Hash Map with Keyword
@@ -227,7 +249,7 @@ signed map.
 | `:expiry` | Integer in the signed 64-bit range | Proposed deadline in milliseconds since the Unix epoch. |
 | `:name` | String | Display name chosen by the principal. |
 | `:description` | String | A description the principal supplies about itself. |
-| `:nodes` | Vector of node keys | Nodes the principal claims to operate. An absent or empty vector advertises none. |
+| `:nodes` | Vector of node keys | Nodes named by the principal. An absent or empty vector lists none. |
 | `:metadata` | Hash Map | Additional descriptive information. |
 
 A principal can add other named fields with arbitrary cell values.
@@ -308,9 +330,9 @@ directories of other subjects remain open.
 
 ## Implementation status
 
-The current P2P application validates foreign node advertisements and
-bounds retention of unpinned node records. Its identity collection checks
-the signature and owner but lacks equivalent field validation and retention
-limits. The generic ordering used there treats a missing or invalid timestamp
-as zero. This differs from CAD045, which requires ignoring such records.
-Readers cannot assume that every retained identity payload is well formed.
+The P2P application on the development branch validates foreign node
+advertisements and bounds retention of unpinned node records. It checks
+the owner, signature, timestamp and conventional fields before merging
+a direct-key identity publication. It also accepts a signed timestamp
+alone as a withdrawal. The identity collection has no corresponding
+retention limit. Publication expiry remains a proposal.
