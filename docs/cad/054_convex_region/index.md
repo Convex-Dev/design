@@ -66,7 +66,7 @@ A node MAY host the `:convex` region for any subset of networks. A peer of a net
 
 ## Open Issues
 
-- **Peer metadata.** Whether a network's entry should also carry peer metadata, such as announced addresses, is left to a revision; P2P node records are in the `:p2p` region ([CAD053](../053_lattice_regions/index.md)).
+- **Peer metadata.** [CAD056](../056_p2p_discovery/index.md#discovering-convex-consensus-peers) proposes discovery of peer services independently of Orders. Whether a separate section of each network's entry should carry these advertisements remains open.
 
 ## Reference Implementation
 

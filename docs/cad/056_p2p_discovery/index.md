@@ -6,8 +6,8 @@ sidebar_position: 56
 
 **Draft for review.** The reference implementation exchanges node records and
 direct-key identity records. The extensions for principal publications,
-DID owners and published directories are proposals. This draft allocates
-no new root region and introduces no network messages.
+DID owners, published directories and consensus peer discovery are proposals.
+This draft allocates no new root region and introduces no network messages.
 
 ## Scope
 
@@ -224,7 +224,7 @@ peer can observe the paths a reader requests.
 
 ## Proposed extensions
 
-The following paths are for review. Implementations cannot yet rely on
+The following proposals are for review. Implementations cannot yet rely on
 them for interoperability.
 
 ### Contact points and node operators
@@ -358,6 +358,72 @@ saves intact. A listing confers no authority to act for the listed node.
 
 The entry format, publication policy and whether there is a wider use for
 directories of other subjects remain open.
+
+### Discovering Convex consensus peers
+
+A client looking for a Convex peer needs to know which network the peer
+claims to serve and how to try a client request. The peer may run in a
+different process from the lattice node that publishes its advertisement.
+It can also have no inbound listener and never exchange lattice messages.
+
+The proposed lookup uses the **full network ID** (the 32-byte genesis
+State hash defined in [CAD054](../054_convex_region/index.md)) and the
+**peer public key**. A reader could request one peer or browse one
+network without replicating its Orders. The same key can serve different
+networks. Each network needs an independent publication history.
+
+#### Who made the statement
+
+| Evidence | What the reader can attribute |
+| --- | --- |
+| Peer K signs an advertisement for network G | K made the claim about G and its client endpoints. Any lattice node can relay the original envelope unchanged. |
+| Directory publisher D signs a listing for G and K | D reports an observation or makes a recommendation. Only D attests to the listing, even if D obtained a status response from K. |
+| Lattice node H supplies either record | H supplied a copy. The route to H establishes no route to K. |
+
+For example, a directory could report a publicly advertised Protonet
+endpoint for a peer that runs no lattice software. A reader keeps the
+publisher and observation time with that listing. An independent signature
+from the peer would be separate evidence. A later listing by D cannot
+replace or revive K's own advertisement.
+
+#### Publication and withdrawal
+
+Publication is opt-in. Starting a peer, enabling a listener and reading
+local status are separate from publishing a service. Temporary test peers,
+loopback listeners and private endpoints stay out of public discovery.
+Publishers select public endpoints explicitly and identify the protocol
+each serves. For example, a native Convex endpoint and an HTTPS API can
+have different addresses. Neither enters the lattice transport list.
+
+The peer would sign the purpose, network ID, peer key, publication time
+and complete set of endpoints together. A receiver checks the signature,
+the signed purpose and identifiers against the requested record, and the
+fields before applying [whole-record ordering](../045_lattice_apps/index.md).
+The reader rejects a claim replayed under a different network and keeps
+endpoints from a single signed version. Directory readers verify the
+publisher's signature and retain the original signed listing separately.
+
+A newer signed withdrawal removes that signer's claim immediately.
+Retaining the withdrawal suppresses older versions. Each publisher
+controls its own statements. A reader should identify stale observations
+as such and keep local observation times separate from publication times.
+Expiry and retention rules need review. A peer with no advertised endpoint
+may still participate in consensus. Silence alone conveys no withdrawal.
+
+#### Using a candidate
+
+The client chooses the expected network independently. A name such as
+Protonet, a hostname, a reported finality point or a matching genesis
+claim cannot establish membership. Authenticate the live endpoint for
+the protocol in use. Check registration and stake against independently
+authenticated network state when required. A valid advertisement grants
+no authority and triggers no automatic connection.
+
+The placement of this collection under P2P discovery or a future section
+of the network region remains open. Neither choice would put endpoints
+in `:p2p :nodes` or `:convex` Orders. The field names, encoding of a
+withdrawal and representation of a voluntary listing with no inbound
+endpoint also remain open.
 
 ## Implementation status
 
