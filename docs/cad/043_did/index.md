@@ -24,12 +24,12 @@ did:convex:user.mike
 
 The method-specific identifier is self-describing:
 
-- **Purely numeric identifiers** resolve to account addresses (`did:convex:13` → account `#13`). These are **account DIDs**: the DID subject is the account itself, stable for the lifetime of the account, with key rotation under the account's own authority.
+- **Purely numeric identifiers** (ASCII digits) resolve to account addresses (`did:convex:13` → account `#13`). These are **account DIDs**. The subject is the account itself, stable for the lifetime of the account, with key rotation under the account's own authority. The decimal spelling MUST have no leading zeroes except for `0`. Resolvers MUST reject non-canonical and out-of-range numbers without falling back to CNS.
 - **All other identifiers** resolve as Convex Name System names (CAD014). These are **named DIDs**: human-readable identifiers managed through CNS records.
 
 No prefix is needed to distinguish the two forms. This is unambiguous by construction: purely numeric top-level CNS names MUST NOT be created (a permanent governance invariant, stated in CAD014), so no valid CNS name can be mistaken for an account address.
 
-The `id` root namespace is the primary home for named DIDs: open access, with names obtainable for a small Convex Coin cost per CAD014. Names in other namespaces (e.g. `user.mike`) are equally valid `did:convex` identifiers.
+The `id` root namespace is planned for named DIDs under [CAD014](../014_cns/index.md). Any CNS namespace can supply a DID subject. A name such as `0x0d` goes through CNS even though some account tools accept it as an address.
 
 Convex models a single universal global state, so `did:convex` identifiers contain no network qualifier. Resolvers are configured to point at the appropriate network — by default the Convex main network. For testing, a resolver can be pointed at a testnet or local peer without changing the identifiers themselves.
 
@@ -49,7 +49,7 @@ A named DID is resolved by looking up its CNS record. The record's **value** det
 
 Resolvers MUST return `deactivated` metadata where the underlying registry record is deactivated, and SHOULD fail resolution (not found) where the CNS name does not exist or its value is not resolvable to a DID subject.
 
-Named DIDs are **mutable aliases**: the controller of the CNS record (or the owner of a parent CNS node — see the CAD014 authority model) can repoint the name, changing the resolved subject, keys and controller. This is intended behaviour — it is what makes recovery and delegation possible — but verifiers requiring a stable subject MUST pin the canonical account DID from `alsoKnownAs` rather than the name.
+Accepting a named DID means trusting the current binding of that name under the authority model of CAD014. A CNS node MAY compute the binding from its own state. Resolvers MUST use the same state snapshot for the whole lookup, including the CNS path, the registry binding and all account keys.
 
 ### `did:key`
 
@@ -146,7 +146,7 @@ Account documents MUST include an [`alsoKnownAs`](https://www.w3.org/TR/did-core
 For a named DID (e.g. `did:convex:id.foo`):
 
 - `id` is the named form (`did:convex:id.foo`, or the `did:web` equivalent)
-- `alsoKnownAs` MUST include the canonical account DID currently resolved to (e.g. `did:convex:13`)
+- When the target is an account, `alsoKnownAs` MUST include its canonical account DID (e.g. `did:convex:13`). A registry record can have any number of authorised accounts. Membership alone establishes no alias.
 - `controller` SHOULD reflect the party able to change the resolution — the CNS record controller — expressed as a `did:convex` account DID where the controller is a plain account. Where the controller is a complex trust monitor, `controller` MAY default to the document's own `id`.
 - Where the CNS record resolves to a DID registry record, document content (services, additional verification methods) is drawn from the stored record, and resolution metadata includes `created`, `updated` and `deactivated` from the record.
 
@@ -180,7 +180,18 @@ Registry records implement the W3C required operations: Create, Read, Update and
 
 Registry records also function as trust monitors: a scoped reference `[<registry-actor> <id>]` is trusted for a subject when the subject is in the record's authorised account set and the record is active. This allows a DID to be used directly wherever a CAD022 trust monitor is expected.
 
-Registry record identifiers are internal. Human-readable naming is provided by CNS: a name in the `id` namespace holds a scoped registry reference as its CNS record value, per the resolution rules above.
+Registry record identifiers are internal to their actor. A CNS node can store a scoped reference or compute one on demand. For example, with the registry mounted under `id`, `did:convex:id.123` can resolve to record 123. A computed node MUST retain the reference after deactivation so a resolver can distinguish a deactivated record from one that never existed. The registry actor address MUST match the current `convex.did` binding.
+
+### Registry authentication
+
+An active record grants off-chain authentication independently through two sources.
+
+1. Each authorised account contributes its current Ed25519 account key, if present, as a Multikey under the resolved DID. The registry MUST accept only existing accounts as members. A keyless actor can still be a member for on-chain trust.
+2. Stored document methods qualify under the same Ed25519 `authentication` rules as [node keys](#lattice-nodes). Listing a key for another purpose or naming an alias grants no authentication authority.
+
+Resolvers MUST combine the sources and count a key only once for verification. Changing an account key or removing a member withdraws that account's grant at the next state. A separate document grant for the same key remains valid until withdrawn. Deactivation disables both sources. Document keys alone confer no on-chain membership. Neither the CNS controller nor the registry controller gains a signing grant through management authority.
+
+The resolved DID and CNS controller take precedence over stored document values. For a peer's `did:web` presentation, references to the exact native subject's method fragments and method controllers follow the presented DID. Other subjects remain distinct. Duplicate method or service ids invalidate the result.
 
 This enables:
 
@@ -193,11 +204,11 @@ This enables:
 
 ### Named DIDs are mutable aliases
 
-The resolution of a named DID can change whenever its CNS record is updated — by the record controller, or by the owner of any parent CNS node (see CAD014 authority model and its security considerations). Verifiers MUST pin the canonical account DID from `alsoKnownAs` where a stable subject is required, and SHOULD assess the trustworthiness of the CNS path's controllers and node owners as part of accepting a named DID.
+Verifiers SHOULD assess the controllers and node owners along the CNS path. Even if a computed node never reassigns a record, a parent can replace the node. Where continuity of the underlying subject is required, verifiers MUST check the original account DID or the original registry actor and record ID against authenticated state on the intended network. Stored `alsoKnownAs` assertions cannot establish that continuity.
 
 ### Deactivation
 
-Deactivation of a registry-backed DID is permanent. Loss of a controller does not deactivate a DID, but renders it immutable in practice; controllers SHOULD be recoverable trust monitors (e.g. with a backup controller) for long-lived identities.
+Deactivation of a registry record is permanent. A name can subsequently point to another subject. Loss of a controller does not deactivate a DID, but renders it immutable in practice. Controllers SHOULD be recoverable trust monitors for long-lived identities.
 
 ### Controller validity
 
