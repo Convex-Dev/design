@@ -231,11 +231,32 @@ relay without an update from P. N can also change its declared operators
 without changing whom it serves. None of these statements grants access
 or authorises N to sign for P.
 
-A private point message addressed to N can be read by N. A sender who
-wants only P to read the content needs protection addressed to P as well.
-The fields for principal contact points and node operators remain open.
-Readers cannot assume that the current `:nodes` list designates recipients
-or establishes who operates a node.
+#### Delivery and receipt
+
+P can designate a contact node for either or both of two roles.
+
+* **Delivery** means a sender may try this node to pass a message on to P.
+  A community hub can carry encrypted content on a best-effort basis.
+  The sender must keep the content confidential from a delivery-only node,
+  even when that node is the only one online.
+* **Receipt** means P designates this node as a recipient that may read
+  messages on P's behalf. For example, an employee may designate a
+  company venue for receipt. The sender can still restrict a particular
+  message to P alone.
+
+A private point message addressed to N can be read by N. If N only
+provides delivery, protect the content for P or an authorised recipient
+before handing it to N. Route selection and retries must preserve that
+choice of recipient. Intermediaries may still observe routing information.
+
+Neither designation commits a node to store, retry or deliver a message.
+A handoff to a hub gives no evidence that P received the message. The
+receipt role describes permission to read, without implying an
+acknowledgement or authority to act for P.
+
+The fields for these roles and for node operators remain open. Readers
+cannot assume that the current `:nodes` list designates recipients or
+establishes who operates a node.
 
 ### Principal publications
 
