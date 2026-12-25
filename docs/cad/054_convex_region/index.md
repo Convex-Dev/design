@@ -4,7 +4,9 @@
 
 The `:convex` region of the global lattice ([CAD053](../053_lattice_regions/index.md)) holds the shared state of Convex networks, one entry per network, keyed by network ID. Each network's entry is a map of the latest signed Order of each of its peers: the content of a Belief ([CAD051](../051_cpos/index.md)) as a lattice value that any lattice node can replicate.
 
-The region separates two things CPoS needs. Replicating peers' Orders is deterministic, and is the region's lattice merge. Deciding consensus from them is peer-local policy, weighted by stake, and stays with each peer (CAD051). A node can therefore carry a network's Orders without being a peer of that network, or validating stake, while each peer reads the Orders from the region, runs its own Belief merge, and publishes its new Order in its own slot.
+The region separates two things CPoS needs. The lattice merge combines signed Orders by peer key, taking the later Order wherever precedence gives a clear winner. Each consensus peer uses its own State to run stake-weighted Belief merge (CAD051) and publishes its new Order in its own slot. A lattice node can therefore carry a network's Orders without being a peer of that network or validating stake.
+
+[Peer discovery](../056_p2p_discovery/index.md#discovering-convex-consensus-peers) is independent of this region. A peer can publish Orders without advertising a client endpoint. Withdrawing an advertisement leaves the peer's Order intact.
 
 This CAD is a draft. The reference implementation exchanges Beliefs as messages ([CAD015](../015_peercomms/index.md)) and does not yet host this region.
 
@@ -40,9 +42,9 @@ The entry under a peer key MUST be an Order signed by that key ([CAD038](../038_
 
 ### Order Precedence
 
-Of two Orders from the same peer, the later takes precedence, as defined for Belief merge ([CAD051](../051_cpos/index.md#belief-merge)). Orders that share a timestamp, as a peer's Orders do while it proposes Blocks, are ordered by how far ahead they are at each consensus level.
+Of two Orders from the same peer, the later takes precedence, as defined for Belief merge ([CAD051](../051_cpos/index.md#belief-merge)). Orders can share a timestamp while a peer proposes Blocks. In that case an Order takes precedence if it is at least as far ahead at every consensus level and further ahead at one.
 
-Only a misbehaving peer publishes two different Orders with the same timestamp where neither is ahead of the other. How a node chooses between them is its merge policy, so nodes may hold different Orders for such a peer until it publishes a later one.
+Two instances signing with the same key, or a misbehaving peer, can publish distinct Orders at the same timestamp where neither takes precedence. Each node then chooses according to its merge policy. Nodes may hold different Orders for that key until the peer publishes a later one.
 
 ### Relationship to CPoS
 
@@ -66,7 +68,7 @@ A node MAY host the `:convex` region for any subset of networks. A peer of a net
 
 ## Open Issues
 
-- **Peer metadata.** [CAD056](../056_p2p_discovery/index.md#discovering-convex-consensus-peers) proposes discovery of peer services independently of Orders. Whether a separate section of each network's entry should carry these advertisements remains open.
+- **Conflicting Orders.** [CAD051](../051_cpos/index.md#belief-merge) allows peer-local choices between incomparable Orders. These can depend on arrival order. Whether the replicated collection should specify a common rule for this case remains open.
 
 ## Reference Implementation
 

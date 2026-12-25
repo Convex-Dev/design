@@ -419,11 +419,16 @@ the protocol in use. Check registration and stake against independently
 authenticated network state when required. A valid advertisement grants
 no authority and triggers no automatic connection.
 
-The placement of this collection under P2P discovery or a future section
-of the network region remains open. Neither choice would put endpoints
-in `:p2p :nodes` or `:convex` Orders. The field names, encoding of a
-withdrawal and representation of a voluntary listing with no inbound
-endpoint also remain open.
+The proposal places advertisements under P2P discovery, separate from
+the `:convex` region that carries each network's signed Orders. A reader
+can match the two by network ID and peer key. Each publication has its
+own signature and merge rule. Updating an Order never refreshes an
+advertisement. Withdrawing an advertisement leaves the Order intact.
+The same key can also sign a lattice node record in `[:p2p :nodes]`.
+Each role is optional and requires its own evidence.
+
+The exact discovery path, field names, encoding of a withdrawal and
+representation of a voluntary listing with no inbound endpoint remain open.
 
 ## Implementation status
 
