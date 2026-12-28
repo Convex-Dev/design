@@ -1,6 +1,6 @@
 // The Convex release that the docs' install snippets and download links name.
 // Docs pages write @CONVEX_RELEASE_VERSION@ in its place; see "Release version" in AGENTS.md.
-export const CONVEX_RELEASE_VERSION = '0.8.20';
+export const CONVEX_RELEASE_VERSION = '0.8.21';
 
 import { fileURLToPath } from 'node:url';
 
@@ -39,7 +39,10 @@ export function releaseCachePlugin() {
   return {
     name: 'convex-release-version',
     configureWebpack: () => ({
-      cache: { buildDependencies: { release: [fileURLToPath(import.meta.url)] } },
+      cache: {
+        type: /** @type {const} */ ('filesystem'),
+        buildDependencies: { release: [fileURLToPath(import.meta.url)] },
+      },
     }),
   };
 }
