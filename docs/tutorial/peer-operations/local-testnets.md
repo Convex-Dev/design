@@ -386,155 +386,26 @@ jobs:
 
 ## Docker Peer
 
-Run a local peer in a Docker container for consistent, isolated environment.
+Run a temporary three-peer network in a container. You need Docker, but not Java:
 
-### Use Cases
-
-- Consistent development environment
-- Multi-developer teams
-- CI/CD pipelines
-- Isolated testing
-- Easy cleanup
-
-### Quick Start
-
-**Docker Run**:
 ```bash
-# Start local peer
-docker run -d \
-  --name convex-local \
-  -p 18888:18888 \
-  -p 8080:8080 \
-  -e LOCAL_MODE=true \
-  convex/convex:latest peer start
-
-# Check status
-docker logs convex-local
-
-# Use peer
-curl http://localhost:8080/api/v1/status
-
-# Stop and remove
-docker stop convex-local
-docker rm convex-local
+docker run --rm --name convex-local -p 8080:8080 --entrypoint java convexlive/convex -jar convex.jar local start
 ```
 
-### Docker Compose
+The REST API is at `http://localhost:8080`. Press Ctrl+C, or run `docker stop convex-local`, to stop the network. Nothing is saved.
 
-Create `docker-compose.yml`:
+### Use it in GitHub Actions
+
+Start the network in a step, and wait until it answers:
 
 ```yaml
-version: '3.8'
-
-services:
-  convex-local:
-    image: convex/convex:latest
-    container_name: convex-local-testnet
-    ports:
-      - "18888:18888"
-      - "8080:8080"
-    environment:
-      - LOCAL_MODE=true
-      - JAVA_OPTS=-Xmx2g
-      - LOG_LEVEL=info
-    volumes:
-      - convex-local-data:/app/data
-    command: peer start
-
-volumes:
-  convex-local-data:
-```
-
-**Usage**:
-```bash
-# Start
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Stop
-docker-compose down
-
-# Stop and remove data
-docker-compose down -v
-```
-
-### Makefile for Convenience
-
-```makefile
-.PHONY: start stop logs clean test
-
-start:
-	docker-compose up -d
-	@echo "Waiting for peer to be ready..."
-	@sleep 5
-	@echo "✓ Local testnet ready at http://localhost:8080"
-
-stop:
-	docker-compose down
-
-logs:
-	docker-compose logs -f
-
-clean:
-	docker-compose down -v
-	docker system prune -f
-
-test: start
-	./run-tests.sh
-	$(MAKE) stop
-```
-
-**Usage**:
-```bash
-make start   # Start local testnet
-make test    # Run tests
-make stop    # Stop testnet
-make clean   # Clean up everything
-```
-
-### CI/CD Integration
-
-**GitHub Actions with Docker**:
-```yaml
-name: Test with Docker Peer
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    services:
-      convex:
-        image: convex/convex:latest
-        ports:
-          - 18888:18888
-          - 8080:8080
-        env:
-          LOCAL_MODE: true
-
-    steps:
-      - uses: actions/checkout@v2
-
-      - name: Wait for Peer
+      - name: Start a Convex test network
         run: |
-          timeout 60 bash -c 'until curl -s http://localhost:8080/api/v1/status; do sleep 1; done'
-
-      - name: Run Tests
-        run: mvn test -Dconvex.peer.url=http://localhost:8080
+          docker run -d --name convex-local -p 8080:8080 --entrypoint java convexlive/convex -jar convex.jar local start
+          curl --silent --show-error --fail --retry 60 --retry-delay 1 --retry-all-errors http://localhost:8080/api/v1/status
 ```
 
-### Advantages
-
-- **Consistent environment** - Same everywhere
-- **Isolated** - No host contamination
-- **Easy cleanup** - `docker-compose down -v`
-- **CI/CD friendly** - Standard tooling
-
-### Considerations
-
-- Docker overhead (slight performance impact)
-- Requires Docker installed
-- Volume management needed for persistence
+To run a peer that keeps its data, or to choose an image version, see [Docker deployment](./docker-deployment.md).
 
 ## Comparison
 

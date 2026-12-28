@@ -5,46 +5,27 @@ sidebar_position: 7
 
 # Peer Container
 
-Convex is packaged in the Peer Container for easy deployment via Docker-based systems
+Convex peers are packaged as a Docker image, [`convexlive/convex`](https://hub.docker.com/r/convexlive/convex).
 
 ![Docker Peer Container](peer-container.png)
 
-## Installation
-
-To run the peer container locally, you will need to install [Docker](https://www.docker.com/). You can use either the Docker CLI or Docker Desktop.
-
-The Peer Container is packaged as a docker container available on DockerHub
-
-- [Peer Container on DockerHub](https://hub.docker.com/repository/docker/convexlive/convex)
-
-The latest version is general available in docker as `convexlive/convex:latest`
-
-## Running a Peer Container
-
-Running the Peer Container is a one-liner:
+To start a temporary test network, with its REST API on port 8080:
 
 ```bash
-docker run --name my-peer -d convexlive/convex:latest -p 8080:8080 -p 18888:18888
+docker run --rm -p 8080:8080 --entrypoint java convexlive/convex -jar convex.jar local start
 ```
 
-This will run a default test peer, with ports mapped as follows:
-- `8080` mapped for REST API access
-- `18888` for the Convex peer protocol (other peers and binary clients)
+To run a peer that joins a network and keeps its key and data, follow the [Docker deployment](../../tutorial/peer-operations/docker-deployment.md) guide.
 
-However, to operate a peer effectively some configuration is usually required.
+The container uses two ports:
 
-### SSL Certificates
+- `8080` for the REST API
+- `18888` for the Convex peer protocol, used by other peers and binary clients
 
-If you want your peer to use HTTPS (highly recommended) you probably want to provide SSL certificates.
+The container serves plain HTTP. For HTTPS, which you should use for any public REST API, put a reverse proxy in front of it.
 
-### Peer Keys
+## Keys
 
-Each peer require a "peer key", which is an Ed25119 key pair. The public key is used to identify the peer on the network, and the private key is used by the peer to sign its interactions with the lattice / CPoS consensus.
+Each peer needs a peer key, which is an Ed25519 key pair. The public key identifies the peer on the network, and the private key signs what it sends to other peers.
 
-### Controller keys
-
-We recommend that you DO NOT add peer controller keys to a Convex peer container. Reasons for this:
-- Peer controller keys have control over significant economic assets, in particular the peer's stake on the Convex Network
-- If the system running the docker container is compromised, the controller key may be stolen
-
-Instead, it is best to operate the Peer Container with a peer key alone, and use a separate mechanism (e.g. a hardware wallet or air-gapped laptop) for signing transactions that require the controller key.
+Don't add the peer's controller key to the container. That key controls the peer's stake, so anyone who compromised the container could take the stake too. Sign controller transactions on a separate machine.
