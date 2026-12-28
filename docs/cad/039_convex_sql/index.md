@@ -286,6 +286,18 @@ A node that absorbs other owners' replicas into its own database has several wri
 
 Convex SQL presents each live table to SQL with its declared column types ([Column Types](#column-types)), and supports CREATE TABLE, DROP TABLE, SELECT, INSERT, UPDATE and DELETE. Queries read the node's own copy of the database; writes change it, and reach other nodes by replication.
 
+### Dates in logical views
+
+A table provider MAY expose an SQL `DATE` column through a logical view. A
+`DATE` is a calendar date without a time of day or time zone. At the SQL
+interface, the provider MUST represent each non-null date as a CVM integer
+counting days from 1970-01-01 in the proleptic Gregorian calendar. For example,
+1969-12-31 is −1 and 1970-01-01 is 0. SQL `NULL` maps to `nil`.
+
+The same mapping applies to query results, lookup keys and rows supplied to
+the provider for writes. The provider chooses its internal representation.
+The [column types](#column-types) of stored table entries are unchanged.
+
 ### Identifiers
 
 The database's `:identifiers` setting ([Settings](#settings)) decides how SQL resolves the names of schemas, tables and columns. Quoted names keep the case they are written in under every policy. Unquoted names fold as follows:
