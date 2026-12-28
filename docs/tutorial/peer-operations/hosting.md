@@ -338,49 +338,7 @@ For high availability:
 - Advanced orchestration needs
 - Team familiar with K8s
 
-**Basic Deployment**:
-
-```yaml
-apiVersion: apps/v1
-kind: StatefulSet
-metadata:
-  name: convex-peer
-spec:
-  serviceName: convex-peer
-  replicas: 1
-  selector:
-    matchLabels:
-      app: convex-peer
-  template:
-    metadata:
-      labels:
-        app: convex-peer
-    spec:
-      containers:
-      - name: peer
-        image: convex/convex:latest
-        ports:
-        - containerPort: 18888
-        - containerPort: 8080
-        resources:
-          requests:
-            cpu: 4
-            memory: 8Gi
-          limits:
-            cpu: 8
-            memory: 16Gi
-        volumeMounts:
-        - name: data
-          mountPath: /app/data
-  volumeClaimTemplates:
-  - metadata:
-      name: data
-    spec:
-      accessModes: ["ReadWriteOnce"]
-      resources:
-        requests:
-          storage: 500Gi
-```
+Convex doesn't publish a Kubernetes manifest. If you write one, use a StatefulSet with one replica per peer key, and give the container the same options, environment variables and volume path as the [Docker deployment](./docker-deployment.md) guide. The container runs as user 100 and group 101, which must be able to write to the volume.
 
 ## Cost Optimisation
 

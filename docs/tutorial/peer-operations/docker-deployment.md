@@ -2,260 +2,136 @@
 sidebar_position: 4
 ---
 
-# Docker Deployment
+# Docker deployment
 
-Deploy a Convex peer using Docker for simplified container-based deployment.
+Run Convex from the [`convexlive/convex`](https://hub.docker.com/r/convexlive/convex) image: a throwaway test network in one command, or a peer that keeps its keys and data in a volume.
 
-## Overview
+You need Docker with Compose v2 (the `docker compose` command). The image is built for `linux/amd64`.
 
-Docker deployment provides:
-- Simplified installation
-- Consistent environment
-- Easy upgrades
-- Portable configuration
-
-**→ For traditional installation, see [Manual Deployment](manual-deployment)**
-
-## Prerequisites
-
-- **Docker** 20.10+ installed
-- **Docker Compose** 2.0+ (optional, recommended)
-- 4+ GB RAM allocated to Docker
-- 100+ GB disk space
-
-## Quick Start
-
-### Using Docker Run
+:::note Image versions
+Docker images are published separately from Convex releases, so `latest` can be older than the [latest release](https://github.com/Convex-Dev/convex/releases). See the [available tags](https://hub.docker.com/r/convexlive/convex/tags), and check what you have with:
 
 ```bash
-# Pull image
-docker pull convex/convex:latest
+docker run --rm --entrypoint java convexlive/convex -jar convex.jar --version
+```
+:::
 
-# Run peer
-docker run -d \
-  --name convex-peer \
-  -p 18888:18888 \
-  -p 8080:8080 \
-  -v convex-data:/app/data \
-  convex/convex:latest peer start
+## Run a local test network
+
+```bash
+docker run --rm --name convex-local -p 8080:8080 --entrypoint java convexlive/convex -jar convex.jar local start
 ```
 
-### Using Docker Compose
+This starts three peers in one container, with the REST API on port 8080. In another terminal:
 
-Create `docker-compose.yml`:
+```bash
+curl http://localhost:8080/api/v1/query -H "Content-Type: application/json" -d '{"source":"(+ 1 2)"}'
+```
+
+The response includes `"value": 3`. Press Ctrl+C, or run `docker stop convex-local`, to stop the network. Nothing is saved.
+
+The `--entrypoint` option is needed because the image runs `convex peer start` by default, and that command needs a peer key. Without one, the container exits with `No peers configured in Etch store`.
+
+## Run a peer
+
+These steps run a peer that joins an existing network and keeps its key and data when the container is replaced.
+
+### 1. Create the Compose file
+
+Save this as `compose.yml`:
 
 ```yaml
-version: '3.8'
-
 services:
   peer:
-    image: convex/convex:latest
-    container_name: convex-peer
+    image: convexlive/convex:latest
+    command: --peer-key ${PEER_KEY} --host peer.convex.live --url ${PEER_URL} --no-tray -n
     ports:
-      - "18888:18888"  # Peer port
-      - "8080:8080"    # REST API
-    volumes:
-      - convex-data:/app/data                      # Etch store
-      - ./keystore.pfx:/app/keys/keystore.pfx:ro   # keystore holding the peer key
+      - "18888:18888"            # peer protocol
+      - "127.0.0.1:8080:8080"    # REST API, this machine only
     environment:
-      - JAVA_OPTS=-Xmx4g
-      - NETWORK=protonet
+      CONVEX_KEYSTORE: /etc/convex/keystore/keystore.pfx
+      CONVEX_ETCH_FILE: /etc/convex/keystore/etch.db
+      CONVEX_KEY_PASSWORD: ${PEER_KEY_PASSWORD}
+      CONVEX_PEER_KEY_PASSWORD: ${PEER_KEY_PASSWORD}
+      JAVA_TOOL_OPTIONS: -Xmx4g
+    volumes:
+      - convex-data:/etc/convex/keystore
     restart: unless-stopped
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
 
 volumes:
   convex-data:
+    name: convex-data
 ```
 
-Start with:
+The `command` line holds options for `convex peer start`. `--host` names a peer of the network to join. The volume is mounted at `/etc/convex/keystore` because the container's non-root user can write there.
+
+Next to it, save a file called `.env`, and keep it private:
 
 ```bash
-docker-compose up -d
+PEER_KEY=
+PEER_URL=<your-peer.example.com>:18888
+PEER_KEY_PASSWORD=<a-strong-password>
 ```
 
-## Configuration
-
-### Environment Variables
+### 2. Generate the peer key
 
 ```bash
-# docker-compose.yml environment section
-environment:
-  - JAVA_OPTS=-Xmx4g -XX:+UseG1GC
-  - NETWORK=protonet
-  - PEER_PORT=18888
-  - REST_PORT=8080
-  - LOG_LEVEL=info
+docker compose run --rm --entrypoint "java -jar convex.jar" peer key generate --type random -n
 ```
 
-### Peer Configuration
+This prints `Generated key pair with public key:` and the new key. Set `PEER_KEY` in `.env` to that key, starting with `0x`. The private key stays in the volume, encrypted with your password.
 
-The peer is configured by `convex peer start` flags (see [Manual Deployment](manual-deployment)), not a config file. Pass them as the container command, for example:
+Keep the key of the account that controls the peer's stake somewhere else. The container doesn't need it, and anyone who breaks into the container could take it.
 
-```yaml
-command: >
-  peer start
-  --peer-key 0x<peer-public-key>
-  --etch /app/data/peer-store
-  --peer-port 18888
-  --api-port 8080
-  --url your-peer.example.com:18888
-```
-
-> **Note:** confirm the image name/tag and entrypoint for your Convex release before relying on this compose file.
-
-### Peer Keys
-
-Mount peer keys securely:
-
-```yaml
-volumes:
-  - ./peer-keys.dat:/app/keys/peer-keys.dat:ro
-```
-
-**Security**: Set restrictive file permissions (600) on host.
-
-## Management
-
-### Start/Stop
+### 3. Start the peer
 
 ```bash
-# Start
-docker-compose start
-
-# Stop
-docker-compose stop
-
-# Restart
-docker-compose restart
+docker compose up -d
+docker compose logs -f peer
 ```
 
-### View Logs
+Wait for `Peer started`, then check it:
 
 ```bash
-# Follow logs
-docker-compose logs -f peer
-
-# Last 100 lines
-docker-compose logs --tail=100 peer
-```
-
-### Check Status
-
-```bash
-# Container status
-docker-compose ps
-
-# Health check
 curl http://localhost:8080/api/v1/status
 ```
 
-## Monitoring
+`peer` should be your public key, and `genesis` should match the network you joined.
 
-### Resource Usage
+The peer follows the network without a stake. To take part in consensus, stake it as described in [Peer staking](./staking.md), using the same public key and URL.
 
-```bash
-# Container stats
-docker stats convex-peer
+:::caution Match the network's version
+A Convex release can change how transactions execute, so a peer must run a version compatible with the rest of its network. Check the image version above and the [changelog](https://github.com/Convex-Dev/convex/blob/master/CHANGELOG.md) before you stake a peer. For a real network, name an exact tag in `compose.yml` instead of `latest`.
+:::
 
-# Detailed info
-docker inspect convex-peer
-```
+## Back up and upgrade
 
-### Health Checks
-
-Add to `docker-compose.yml`:
-
-```yaml
-services:
-  peer:
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/api/v1/status"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-```
-
-## Upgrading
-
-### Pull New Image
+Stop the peer first, so that the copy is consistent:
 
 ```bash
-# Pull latest
-docker-compose pull
-
-# Restart with new image
-docker-compose up -d
+docker compose down
+docker run --rm -v convex-data:/data -v "${PWD}:/backup" alpine tar czf /backup/convex-data.tgz -C /data .
 ```
 
-### Backup Before Upgrade
+The archive contains the encrypted peer key as well as the peer's data, so store it safely. To upgrade, change the image tag if you use one, then:
 
 ```bash
-# Backup data volume
-docker run --rm \
-  -v convex-data:/data \
-  -v $(pwd):/backup \
-  ubuntu tar czf /backup/convex-data-$(date +%Y%m%d).tar.gz /data
+docker compose pull
+docker compose up -d
 ```
 
-## Networking
+`docker compose down` keeps the volume. `docker compose down -v` deletes it, including the peer key.
 
-### Custom Network
+## Troubleshooting
 
-```yaml
-networks:
-  convex-net:
-    driver: bridge
+| Message or symptom | Cause |
+|---|---|
+| `No peers configured in Etch store` | No `--peer-key` was given. For a test network, use the `local start` command above. |
+| `Peer key not found in keystore` | `PEER_KEY` doesn't match a key in the volume. List them with `docker compose run --rm --entrypoint "java -jar convex.jar" peer key list`. |
+| `port is already allocated` | Something else uses the port. Change the first number, for example `-p 8081:8080`. |
 
-services:
-  peer:
-    networks:
-      - convex-net
-```
+## Next steps
 
-### Expose Ports
-
-```yaml
-ports:
-  - "18888:18888"   # Peer protocol
-  - "8080:8080"     # REST API
-```
-
-## Persistence
-
-### Data Volumes
-
-```yaml
-volumes:
-  convex-data:/app/data     # Peer state
-  convex-logs:/app/logs     # Logs
-```
-
-### Backup Strategy
-
-```bash
-# Backup script
-#!/bin/bash
-docker-compose stop
-docker run --rm \
-  -v convex-data:/data \
-  -v /backups:/backup \
-  ubuntu tar czf /backup/backup-$(date +%Y%m%d).tar.gz /data
-docker-compose start
-```
-
-## Next Steps
-
-- **[Hosting Options](hosting)** - Infrastructure requirements
-- **[Security Guide](security)** - Secure your deployment
-- **[Monitoring](troubleshooting#monitoring-and-diagnosis)** - Production monitoring
-
-## Resources
-
-- **[Docker Documentation](https://docs.docker.com/)**
-- **[Docker Compose Reference](https://docs.docker.com/compose/)**
-- **[Manual Deployment](manual-deployment)** - Alternative method
+- [Peer staking](./staking.md): stake and register your peer
+- [Security](./security.md): protect the host and the peer key
+- [Troubleshooting](./troubleshooting.md): diagnose a running peer
