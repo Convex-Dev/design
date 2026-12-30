@@ -50,7 +50,7 @@ In this case, wallets / apps bear a greater responsibility for handing the mappi
 
 Keys SHOULD be derived according to [SLIP-0010](https://github.com/satoshilabs/slips/blob/master/slip-0010.md), which produces Ed25519 key pairs in a manner compatible with BIP32 / BIP39 / BIP43 / BIP44 etc.
 
-Note: Ed25519 key generation with SLIP-0010 is assumed to use hardened key generation by default, as this is the only option supported for Ed25519.
+Convex always uses hardened derivation, for every element of the path: this is the only derivation SLIP-0010 defines for Ed25519. The apostrophe that [BIP44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) uses to mark a hardened element is therefore optional, so `m/44/864/0/0/0` and `m/44'/864'/0'/0'/0'` are the same path and give the same key.
 
 ## Key Rotation
 
