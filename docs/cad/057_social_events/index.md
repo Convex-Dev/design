@@ -10,8 +10,8 @@ This proposal explores how feeds, rooms and other collections could index
 the same independently verifiable event. For example, a reply could link to
 an earlier post and appear in both a room and its author's feed.
 
-One candidate for a 24-byte event ID places a one-byte type tag after a
-six-byte timestamp, followed by one reserved byte and the first 16 bytes
-of the signed event's hash. An index ordered by this ID keeps time ranges
-contiguous. Readers can check the type from the key, but events of one
-type can be scattered across the index.
+The proposed 24-byte event ID starts with a six-byte timestamp, followed
+by the first 16 bytes of the signed event's hash and two classification
+bytes. Their meaning remains open. An index ordered by this ID keeps time
+ranges contiguous and sorts events from the same millisecond by hash
+prefix. Events of one type can be scattered across the index.
